@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log In · PasameEso</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <!-- Top-right help link (NFR-USE-04). Point it at your help page once it exists. -->
+  <a class="help-link" href="#">
+    <img src="{{ url_for('static', filename='img/circle-help.svg') }}" width="17" height="17" alt="">
+    <span>Help</span>
+  </a>
+
+  <main class="auth-page">
+    <div class="auth-stack">
+
+      <div class="brand">
+        <h1 class="brand-name">PasameEso</h1>
+        <img class="brand-logo" src="{{ url_for('static', filename='img/logo.png') }}" width="87" height="75" alt="">
+      </div>
+      <p class="tagline">Your university class-notes repo.</p>
+      <p class="intro">Share class notes, and keep learning with your university community.</p>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Welcome back</h2>
+          <p>Students and moderators, sign in to pick up where you left off.</p>
+        </div>
+
+        <form class="auth-form" method="post" action="{{ url_for('login') }}">
+          {# Error messages from flash() in app.py appear here #}
+          {% for message in get_flashed_messages() %}
+            <p class="form-error" role="alert">{{ message }}</p>
+          {% endfor %}
+
+          <div class="field">
+            <label for="user_identifier">Email or username</label>
+            <div class="input">
+              <img src="{{ url_for('static', filename='img/mail.svg') }}" width="20" height="20" alt="">
+              <input id="user_identifier" name="user_identifier" type="text"
+                     placeholder="Enter your email or username"
+                     value="{{ request.form.get('user_identifier', '') }}"
+                     maxlength="64" autocomplete="username" required autofocus>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input">
+              <img src="{{ url_for('static', filename='img/lock-keyhole.svg') }}" width="20" height="20" alt="">
+              <input id="password" name="password" type="password"
+                     placeholder="Enter your password"
+                     maxlength="25" autocomplete="current-password" required>
+              <button class="toggle-password" type="button" aria-label="Show password" aria-pressed="false">
+                <img src="{{ url_for('static', filename='img/eye.svg') }}" width="20" height="20" alt="">
+              </button>
+            </div>
+          </div>
+
+          <!-- Not in the SRS yet: delete this block, or keep it once the team adds password recovery. -->
+          <div class="session-options">
+            <a href="#">Forgot password?</a>
+          </div>
+
+          <button class="btn-primary" type="submit">Log In</button>
+        </form>
+
+        <div class="card-footer">
+          <hr class="divider">
+          <p class="signup-prompt">
+            <span>New to PasameEso?</span>
+            <a href="{{ url_for('register') }}">Create an account</a>
+          </p>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // Eye button: show or hide the password
+    const toggle = document.querySelector('.toggle-password');
+    const passwordInput = document.getElementById('password');
+    toggle.addEventListener('click', () => {
+      const showing = passwordInput.type === 'text';
+      passwordInput.type = showing ? 'password' : 'text';
+      toggle.setAttribute('aria-pressed', String(!showing));
+      toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    });
+  </script>
+</body>
+</html>
