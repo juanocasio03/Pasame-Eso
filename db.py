@@ -1,3 +1,6 @@
+Made by: Juan Ocasio
+Date: 11/24/2026
+
 import sqlite3
 
 with open("db_schema.sql", encoding="utf-8") as f:
