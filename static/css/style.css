@@ -1,0 +1,249 @@
+/* PasameEso styles.
+   Colors come from the System Design palette (Section 4) and match the Figma variables. */
+:root {
+  --grafito:   #363636;  /* dominant: page and card backgrounds */
+  --porcelana: #FDFFFC;  /* secondary: text, inputs */
+  --gallito:   #E70033;  /* accent: main actions */
+  --plata:     #BABCBE;  /* accent: icons, borders, secondary text */
+  --placeholder: rgba(54, 54, 54, 0.65);
+  --divider:     rgba(186, 188, 190, 0.25);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--grafito);
+  color: var(--porcelana);
+  font-family: "Inter", Arial, sans-serif;
+}
+
+a { color: inherit; }
+
+/* ---------- Help link (top right) ---------- */
+.help-link {
+  position: absolute;
+  top: 32px;
+  right: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--plata);
+  text-decoration: none;
+}
+
+/* ---------- Page layout: everything centered ---------- */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 16px;
+}
+
+.auth-stack {
+  width: 480px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* ---------- Brand header ---------- */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(12.5px); /* the design sits the logo row slightly right of center */
+}
+
+.brand-name {
+  margin: 0;
+  font-size: 48px;
+  line-height: 56px;
+  font-weight: 800;
+}
+
+.brand-logo {
+  display: block;
+  border-radius: 2px;
+}
+
+.tagline {
+  margin: -1px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--plata);
+}
+
+.intro {
+  margin: 17.5px 0 0;
+  font-size: 16px;
+  line-height: 26px;
+  opacity: 0.65;
+  transform: translateX(-4px); /* matches the design's placement */
+}
+
+/* ---------- Card ---------- */
+.card {
+  width: 440px;
+  max-width: 100%;
+  margin-top: 24.5px;
+  padding: 40px;
+  /* Figma's 1.5px border is drawn inside the card; an inset shadow does the same
+     without changing the layout (browsers round a 1.5px border down to 1px) */
+  box-shadow: inset 0 0 0 1.5px var(--plata);
+  border-radius: 12px;
+  background: var(--grafito);
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  text-align: left;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+}
+
+.card-header p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--plata);
+}
+
+/* ---------- Form ---------- */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.input {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--porcelana);
+  border: 1px solid var(--plata);
+  border-radius: 8px;
+}
+
+.input:focus-within {
+  border-color: var(--gallito);
+  box-shadow: 0 0 0 1px var(--gallito);
+}
+
+.input img { flex-shrink: 0; }
+
+.input input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--grafito);
+}
+
+.input input::placeholder { color: var(--placeholder); }
+
+.toggle-password {
+  display: flex;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.session-options { display: flex; }
+
+.session-options a {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.btn-primary {
+  height: 52px;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  background: var(--gallito);
+  color: var(--porcelana);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary:hover { filter: brightness(0.92); }
+
+.form-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gallito);
+  border-radius: 4px;
+  background: rgba(231, 0, 51, 0.12);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---------- Footer: sign-up prompt ---------- */
+.card-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.divider {
+  margin: 0;
+  height: 1px;
+  border: none;
+  background: var(--divider);
+}
+
+.signup-prompt {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.signup-prompt span { color: var(--plata); }
+
+.signup-prompt a {
+  font-weight: 600;
+  text-decoration: underline;
+}

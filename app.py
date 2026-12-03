@@ -1,0 +1,94 @@
+import sqlite3
+import bcrypt
+
+from datetime import timedelta
+from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
+
+
+app = Flask(__name__)
+app.secret_key = "dev-only-change-me"                 # signs the login cookie
+                                                      # "dev-only-change-me" is placeholder for local testing.
+app.permanent_session_lifetime = timedelta(minutes=30) # NFR-SEC-05
+DATABASE = "pasameeso.db"
+
+#Database connection functions
+def get_db():
+    if "db" not in g:                                  # one connection per request
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row                 # lets you write user["email"]
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+# cleans up database connection after request is done
+@app.teardown_appcontext
+def close_db(error):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+#ROUTES
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        email = request.form["email"].strip().lower()
+        username = request.form["username"].strip()
+        password = request.form["password"]
+
+        error = None
+        if not email.endswith("@upr.edu"):
+            error = "Use your @upr.edu email."
+        elif not 8 <= len(password) <= 25:
+            error = "Password must be 8-25 characters."
+        # TODO: username length / allowed characters
+
+        if error is None:
+            #hash password with bcrypt
+            password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+            db = get_db()
+            try:
+                cur = db.execute(
+                    'INSERT INTO "user" (email, username, password_hash) VALUES (?, ?, ?)',
+                    (email, username, password_hash),
+                )
+                db.commit()
+            except sqlite3.IntegrityError:            # your UNIQUE rules fired
+                error = "Invalid email." # for already registered email or username?
+            else:
+                session.clear()
+                session.permanent = True
+                session["user_id"] = cur.lastrowid    # REQ.1.3: logged in right away
+                session["username"] = username
+                return redirect(url_for("home"))
+        flash(error)
+    return render_template("register.html")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        user_identifier = request.form["user_identifier"].strip().lower()
+        password = request.form["password"]
+
+        user = get_db().execute(
+            'SELECT * FROM "user" WHERE email = ? OR username = ?',
+            (user_identifier.lower(), user_identifier)
+        ).fetchone()
+        
+        if (
+            user is not None and (user["is_active"] == 1)
+            and bcrypt.checkpw(password.encode(), user["password_hash"].encode())):
+
+            session.clear()
+            session.permanent = True
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+        return redirect(url_for("home"))
+
+        flash("The email/username or password is incorrect.")
+    return render_template("login.html")
+
+
+# @app.route("/logout", methods=["POST"])
+# def logout():
+#     session.clear()
+#     return redirect(url_for("home"))        
