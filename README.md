@@ -19,13 +19,13 @@ $ pip install bootstrap-flask
 
 ```bash
 # Normal view  
-$ flask --app Pasame-Eso
+$ flask --app app
 
 ```
 
 ```bash
 # Debug view 
-$ flask --app Pasame-Eso run --debug 
+$ flask --app app run --debug 
 
 ```
 

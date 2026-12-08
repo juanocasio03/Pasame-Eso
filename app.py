@@ -3,6 +3,7 @@ import bcrypt
 
 from datetime import timedelta
 from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
+from flask_bootstrap import Bootstrap4
 
 
 app = Flask(__name__)
@@ -86,6 +87,10 @@ def login():
 
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
+
+@app.route("/", methods=["GET"])
+def index():
+    return render_template("home.html")
 
 
 # @app.route("/logout", methods=["POST"])
