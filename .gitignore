@@ -222,3 +222,6 @@ __marimo__/
 # file uploads by users
 uploads/*
 pasameeso.db
+
+#MacOS 
+.DS_Store
