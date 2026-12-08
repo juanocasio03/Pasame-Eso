@@ -219,5 +219,12 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# file uploads by users
+uploads/*
+pasameeso.db
+
+#MacOS 
+.DS_Store
+
 # MacOs
 .DS_Store

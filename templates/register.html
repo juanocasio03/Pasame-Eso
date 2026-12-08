@@ -25,7 +25,7 @@
       </div>
       <p class="intro">Share class notes, and keep learning with your university community.</p>
       <p>   </p>
-        <form class="auth-form" method="post" action="{{ url_for('login') }}">
+        <form class="auth-form" method="post" action="{{ url_for('register') }}">
           {# Error messages from flash() in app.py appear here #}
           {% for message in get_flashed_messages() %}
             <p class="form-error" role="alert">{{ message }}</p>

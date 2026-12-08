@@ -1,5 +1,7 @@
+import os # NEW
 import sqlite3
 import bcrypt
+
 
 from datetime import timedelta
 from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
@@ -7,9 +9,18 @@ from flask_bootstrap import Bootstrap4
 
 
 app = Flask(__name__)
+
+
 app.secret_key = "dev-only-change-me"                 # signs the login cookie
                                                       # "dev-only-change-me" is placeholder for local testing.
 app.permanent_session_lifetime = timedelta(minutes=30) # NFR-SEC-05
+
+#NEW---------------
+app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "uploads")
+app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024   # 20 MB upload limit
+os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+#--------------------
+
 DATABASE = "pasameeso.db"
 
 #Database connection functions
@@ -60,7 +71,7 @@ def register():
                 session.permanent = True
                 session["user_id"] = cur.lastrowid    # REQ.1.3: logged in right away
                 session["username"] = username
-                return redirect(url_for("home"))
+                return redirect(url_for("post.home"))
         flash(error)
     return render_template("register.html")
 
@@ -83,7 +94,8 @@ def login():
             session.permanent = True
             session["user_id"] = user["id"]
             session["username"] = user["username"]
-        return redirect(url_for("home"))
+            session["role"] = user["role"] #NEW
+        return redirect(url_for("post.home"))
 
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
@@ -93,7 +105,13 @@ def index():
     return render_template("home.html")
 
 
-# @app.route("/logout", methods=["POST"])
-# def logout():
-#     session.clear()
-#     return redirect(url_for("home"))        
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))  
+
+
+from post_routes import post_bp
+from report_routes import report_bp
+app.register_blueprint(post_bp)
+app.register_blueprint(report_bp)

@@ -1,0 +1,16 @@
+<!-- PLACE HOLDER FOR NEW POST FORM -->
+
+!doctype html><title>New post</title>
+{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
+<form method="post" enctype="multipart/form-data">
+  <p><input name="title" placeholder="Title" required></p>
+  <p><select name="resource_type">
+    {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}<option>{{ t }}</option>{% endfor %}
+  </select></p>
+  <p><input name="course_code" placeholder="CCOM4030" required></p>
+  <p><input name="prof_name" placeholder="Professor" required></p>
+  <p><textarea name="description" placeholder="Description"></textarea></p>
+  <p><input type="file" name="file" required></p>
+  <button>Upload</button>
+</form>
+<a href="{{ url_for('post.home') }}">Back</a>

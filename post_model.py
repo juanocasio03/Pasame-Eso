@@ -1,0 +1,275 @@
+import hashlib
+import re
+import sqlite3
+from pathlib import Path
+
+#Regular expression to match course codes (4 capital letters and 4 digits)
+COURSE_CODE_RE = re.compile(r"^[A-Z]{4}[0-9]{4}$")
+
+#Allowed values according to db_schema.sql
+ALLOWED_RESOURCE_TYPES = {
+    "class_notes",
+    "practice_exam",
+    "study_guide",
+    "practice_exercises",
+    }
+ALLOWED_STARS = {0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
+
+def compute_file_sha256(file_path: str | Path, chunk_size: int = 65536) -> str:
+    #Compute sha-256 hex digest by reading file in chunks
+    digest = hashlib.sha256()
+    with open(Path(file_path), "rb") as file_obj:
+        while True:
+            chunk = file_obj.read(chunk_size)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+class PostModel:
+    #Logic for post, rating and comments
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def create_post(
+        self,
+        user_id: int,
+        title: str,
+        resource_type: str,
+        course_code: str,
+        prof_name: str,
+        description: str,
+        file_path: str,
+        file_format: str,
+        file_size: int,
+        ) -> tuple[bool, str | int]:
+        clean_title = title.strip()
+        clean_course = course_code.strip().upper()
+        clean_prof = prof_name.strip()
+        clean_desc = description.strip()
+
+        #Validate fields against schema constraints
+        if not clean_title or len(clean_title) > 100:
+            return False, "Title is required and must be less than 100 characters."
+        if resource_type not in ALLOWED_RESOURCE_TYPES:
+            return False, "Invalid resource type."
+        if not COURSE_CODE_RE.match(clean_course):
+            return False, "Course code must follow format like CCOM4020."
+        if not clean_prof or len(clean_prof) > 25:
+            return False, "Professor name is required and must be less than 25 characters."
+        if len(clean_desc) > 3000:
+            return False, "Description must be less than 3000 characters."
+        if int(file_size) <= 0:
+            return False, "Uploaded file must not be empty."
+
+        path_obj = Path(file_path)
+        if not path_obj.exists() or not path_obj.is_file():
+            return False, "Uploaded file not found."
+
+        #Generate SHA-256 hash for integrity and duplicate checks
+        file_hash = compute_file_sha256(path_obj)
+
+        try:
+            cur = self.conn.execute(
+                """
+                INSERT INTO "post" (
+                    user_id, title, resource_type, course_code, prof_name,
+                    description, file_path, file_hash, file_format, file_size
+                    )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    clean_title,
+                    resource_type,
+                    clean_course,
+                    clean_prof,
+                    clean_desc,
+                    str(path_obj),
+                    file_hash,
+                    file_format.strip().lower(),
+                    int(file_size),
+                    ),
+                )
+            self.conn.commit()
+            return True, int(cur.lastrowid)
+
+        except sqlite3.IntegrityError:
+            return False, "A post with this same file already exists for this course."
+
+    def verify_post_file(self, post_id: int) -> dict:
+        #Recompute SHA-256 on disk and compare vs stored file_hash
+        row = self.conn.execute(
+            'SELECT file_path, file_hash FROM "post" WHERE id = ?',
+            (post_id,),
+            ).fetchone()
+        if not row:
+            return {"status": "not_found", "valid":False}
+
+        path_obj = Path(row["file_path"])
+        if not path_obj.exists() or not path_obj.is_file():
+            return {
+                "status": "missing_file",
+                "valid": False,
+                "expected_hash": row["file_hash"],
+                }
+
+        actual_hash = compute_file_sha256(path_obj)
+        is_valid = actual_hash.lower() == row["file_hash"].lower()
+        return {
+            "status": "verified" if is_valid else "hash_mismatch",
+            "valid": is_valid,
+            "expected_hash": row["file_hash"],
+            "actual_hash": actual_hash,
+            }
+
+    def get_post(self, post_id: int) -> dict | None:
+        #Get a single post with author name and rating
+        row = self.conn.execute(
+            """
+            SELECT p.*,
+                   u.username AS author_username,
+                   COALESCE(AVG(r.stars), 0.0) AS avg_rating,
+                   COUNT(DISTINCT r.user_id) AS rating_count
+            FROM "post" p
+            JOIN "user" u ON u.id = p.user_id
+            LEFT JOIN "rating" r ON r.post_id = p.id
+            WHERE p.id = ?
+            GROUP BY p.id
+            """,
+            (post_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def search_posts(
+        self,
+        query: str = "",
+        course_code: str = "",
+        prof_name: str = "",
+        resource_type: str = "",
+        ) -> list[dict]:
+        #Filtering posts by keyword, course code, professor or resource type
+        clauses = ["1 = 1"]
+        params: list = []
+
+        if course_code.strip():
+            clauses.append("UPPER(p.course_code) = UPPER(?)")
+            params.append(course_code.strip())
+
+        if prof_name.strip():
+            clauses.append("LOWER(p.prof_name) LIKE LOWER(?)")
+            params.append(f"%{prof_name.strip()}%")
+
+        if resource_type.strip():
+            clauses.append("p.resource_type = ?")
+            params.append(resource_type.strip())
+
+        if query.strip():
+            term = f"%{query.strip()}%"
+            clauses.append(
+                """
+                (p.title LIKE ? OR p.description LIKE ?
+                OR p.course_code LIKE ? OR p.prof_name LIKE ?)
+                """
+            )
+            params.extend([term, term, term, term])
+
+        where_sql = " AND ".join(clauses)
+        rows = self.conn.execute(
+            f"""
+            SELECT p.*,
+                   u.username AS author_username,
+                   COALESCE(AVG(r.stars), 0.0) AS avg_rating,
+                   COUNT(DISTINCT r.user_id) AS rating_count
+                FROM "post" p
+                JOIN "user" u ON u.id = p.user_id
+                LEFT JOIN "rating" r ON r.post_id = p.id
+                WHERE {where_sql}
+                GROUP BY p.id
+                ORDER BY avg_rating DESC, p.create_date DESC
+                """,
+            tuple(params),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def set_rating(self, user_id: int, post_id: int, stars: float) -> tuple[bool, str]:
+        #Add or update a users star rating on a post
+        if stars not in ALLOWED_STARS:
+            return False, "Rating must be between 0.5 and 5.0 in 0.5 increments."
+
+        post = self.conn.execute('SELECT id FROM "post" WHERE id = ?', (post_id,)).fetchone()
+        if not post:
+            return False, "Post not found."
+
+        self.conn.execute(
+            """
+            INSERT INTO "rating" (user_id, post_id, stars)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id, post_id) DO UPDATE SET
+                stars = excluded.stars,
+                create_date = CURRENT_TIMESTAMP
+            """,
+            (user_id, post_id, stars),
+            )
+        self.conn.commit()
+        return True, "Rating saved."
+
+    def add_comment(self, user_id: int, post_id: int, body: str) -> tuple[bool, str | int]:
+        #Add comment to posts
+        clean_body = body.strip()
+        if not clean_body:
+            return False, "Comment cannot be empty."
+
+        post = self.conn.execute('SELECT id FROM "post" WHERE id = ?', (post_id,)).fetchone()
+        if not post:
+            return False, "Post not found."
+
+        cur = self.conn.execute(
+            """
+            INSERT INTO "comment" (user_id, post_id, body)
+            VALUES (?, ?, ?)
+            """,
+            (user_id, post_id, clean_body),
+            )
+        self.conn.commit()
+        return True, int(cur.lastrowid)
+
+    def get_comments(self, post_id: int) -> list[dict]:
+        #Gets comments for a post in chronological order
+        rows = self.conn.execute(
+            """
+            SELECT c.*, u.username
+            FROM "comment" c
+            JOIN "user" u ON u.id = c.user_id
+            WHERE c.post_id = ?
+            ORDER BY c.create_date ASC, c.id ASC
+            """,
+            (post_id,),
+            ).fetchall()
+        return[dict(r) for r in rows]
+
+    def delete_post(self, post_id: int, actor_id: int, actor_role: str) -> tuple[bool, str]:
+        #Delete a post if requested by original poster or moderator
+        row = self.conn.execute(
+            'SELECT id, user_id, file_path FROM "post" WHERE id = ?',
+            (post_id,),
+            ).fetchone()
+        if not row:
+            return False, "Post not found."
+        if row["user_id"] != actor_id and actor_role != "moderator":
+            return False, "Not authorized to delete this post."
+
+        self.conn.execute('DELETE FROM "post" WHERE id = ?', (post_id,))
+        self.conn.commit()
+
+        #Remove stored file on disk if it still exists
+        file_path = Path(row["file_path"])
+        if file_path.exists() and file_path.is_file():
+            file_path.unlink()
+
+        return True, "Post deleted."
+        
+        
+
+

@@ -1,26 +1,30 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        {% block head %}
-        <!-- Required meta tags -->
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<!-- PLACE HOLDER FOR HOME PAGE -->
 
-        {% block styles %}
-            <!-- Bootstrap CSS -->
-            {{ bootstrap.load_css() }}
-        {% endblock %}
 
-        <title>Your page title</title>
-        {% endblock %}
-    </head>
-    <body>
-        <!-- Your page content -->
-        {% block content %}Hello, World!{% endblock %}
-
-        {% block scripts %}
-            <!-- Optional JavaScript -->
-            {{ bootstrap.load_js() }}
-        {% endblock %}
-    </body>
-</html>
+<!doctype html><title>PasameEso</title>
+{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
+{% if session.user_id %}
+  <p>Logged in as {{ session.username }} ({{ session.role }})</p>
+  <form method="post" action="{{ url_for('logout') }}"><button>Log out</button></form>
+  <a href="{{ url_for('post.create_post') }}">Create post</a>
+  {% if session.role == 'moderator' %} | <a href="{{ url_for('report.moderator_queue') }}">Moderator queue</a>{% endif %}
+{% else %}
+  <a href="{{ url_for('login') }}">Log in</a> | <a href="{{ url_for('register') }}">Register</a>
+{% endif %}
+<form method="get">
+  <input name="q" value="{{ q }}" placeholder="Search">
+  <input name="course_code" value="{{ course_code }}" placeholder="CCOM4030">
+  <input name="prof_name" value="{{ prof_name }}" placeholder="Professor">
+  <select name="resource_type"><option value="">Any type</option>
+    {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
+      <option value="{{ t }}" {% if t == resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <button>Search</button>
+</form>
+<ul>
+{% for p in posts %}
+  <li><a href="{{ url_for('post.post_detail', post_id=p.id) }}">{{ p.course_code }} – {{ p.title }}</a>
+    · {{ p.resource_type }} · {{ p.file_format|upper }} · by {{ p.author_username }}
+    · {{ '%.1f'|format(p.avg_rating) }} ({{ p.rating_count }})</li>
+{% else %}<li>No posts yet.</li>{% endfor %}
+</ul>
