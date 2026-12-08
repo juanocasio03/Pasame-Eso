@@ -35,7 +35,7 @@ def submit_report(post_id: int):
     ok, msg = _report_model().create_report(
         reporter_id = int(session["user_id"]),
         post_id = post_id,
-        reason = request.form.get("reason", "")
+        reason = request.form.get("reason", ""),
         description = request.form.get("description", ""),
         )
     flash(msg)
@@ -73,7 +73,7 @@ def set_report_status(report_id: int):
 
     ok, msg = _report_model().update_report_status(
         report_id = report_id,
-        actor_role = session.get("role", "")
+        actor_role = session.get("role", ""),
         new_status = request.form.get("status", "viewed"),
         remove_post = request.form.get("remove_post") == "on",
         )

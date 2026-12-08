@@ -24,7 +24,7 @@ def compute_file_sha256(file_path: str | Path, chunk_size: int = 65536) -> str:
             if not chunk:
                 break
             digest.update(chunk)
-            return digest.hexdigest()
+    return digest.hexdigest()
 
 class PostModel:
     #Logic for post, rating and comments
@@ -64,7 +64,7 @@ class PostModel:
             return False, "Uploaded file must not be empty."
 
         path_obj = Path(file_path)
-        if not path_obj.exists) or not path_obj.is_file():
+        if not path_obj.exists() or not path_obj.is_file():
             return False, "Uploaded file not found."
 
         #Generate SHA-256 hash for integrity and duplicate checks
@@ -88,12 +88,13 @@ class PostModel:
                     clean_desc,
                     str(path_obj),
                     file_hash,
-                    file_format.strip().lower()
+                    file_format.strip().lower(),
                     int(file_size),
                     ),
                 )
             self.conn.commit()
             return True, int(cur.lastrowid)
+
         except sqlite3.IntegrityError:
             return False, "A post with this same file already exists for this course."
 
@@ -101,7 +102,7 @@ class PostModel:
         #Recompute SHA-256 on disk and compare vs stored file_hash
         row = self.conn.execute(
             'SELECT file_path, file_hash FROM "post" WHERE id = ?',
-            (post_id),
+            (post_id,),
             ).fetchone()
         if not row:
             return {"status": "not_found", "valid":False}
@@ -156,7 +157,7 @@ class PostModel:
             clauses.append("UPPER(p.course_code) = UPPER(?)")
             params.append(course_code.strip())
 
-        if prof)name.strip():
+        if prof_name.strip():
             clauses.append("LOWER(p.prof_name) LIKE LOWER(?)")
             params.append(f"%{prof_name.strip()}%")
 
@@ -197,7 +198,7 @@ class PostModel:
         if stars not in ALLOWED_STARS:
             return False, "Rating must be between 0.5 and 5.0 in 0.5 increments."
 
-        post = self.conn.execute('SELECT id FROM "post WHERE id = ?', (post_id,)).fetchone()
+        post = self.conn.execute('SELECT id FROM "post" WHERE id = ?', (post_id,)).fetchone()
         if not post:
             return False, "Post not found."
 
@@ -214,7 +215,7 @@ class PostModel:
         self.conn.commit()
         return True, "Rating saved."
 
-    def add_comment(self, user_id: int, post_id: int, body: str) -> tple[bool, str | int]:
+    def add_comment(self, user_id: int, post_id: int, body: str) -> tuple[bool, str | int]:
         #Add comment to posts
         clean_body = body.strip()
         if not clean_body:

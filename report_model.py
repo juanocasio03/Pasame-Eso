@@ -75,22 +75,22 @@ class ReportModel:
                 ORDER BY r.create_date DESC, r.id DESC
                 """,
                 (status,),
-                )fetchall()
-            else:
-                rows = self.conn.execute(
-                    """
-                    SELECT r.*,
-                           p.title AS post_title,
-                           p.course_code,
-                           u.username AS reporter_username
-                    FROM "report" r
-                    JOIN "post" p ON p.id = r.post_id
-                    JOIN "user" u on u.id = r.reporter_id
-                    ORDER BY r.create_date DESC, r.id DESC
-                    """
-                    ).fetchall()
+                ).fetchall()
+        else:
+            rows = self.conn.execute(
+                """
+                SELECT r.*,
+                        p.title AS post_title,
+                        p.course_code,
+                        u.username AS reporter_username
+                FROM "report" r
+                JOIN "post" p ON p.id = r.post_id
+                JOIN "user" u on u.id = r.reporter_id
+                ORDER BY r.create_date DESC, r.id DESC
+                """
+                ).fetchall()
 
-            return True, [dict(r) for r in rows]
+        return True, [dict(r) for r in rows]
     def update_report_status(
         self,
         report_id: int,
