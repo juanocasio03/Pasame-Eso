@@ -181,7 +181,8 @@ class PostModel:
             SELECT p.*,
                    u.username AS author_username,
                    COALESCE(AVG(r.stars), 0.0) AS avg_rating,
-                   COUNT(DISTINCT r.user_id) AS rating_count
+                   COUNT(DISTINCT r.user_id) AS rating_count,
+                   (SELECT COUNT(*) FROM "comment" c WHERE c.post_id = p.id) AS comment_count
                 FROM "post" p
                 JOIN "user" u ON u.id = p.user_id
                 LEFT JOIN "rating" r ON r.post_id = p.id
