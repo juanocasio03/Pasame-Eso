@@ -1,8 +1,11 @@
 <!-- PLACE HOLDER FOR HOME PAGE -->
 
+<!-- topbar logo, search bar and user menu -->
 {% extends "base.html" %}
+
 {% block title %}Home{% endblock %}
 
+<!-- Houses create post and filters for posts-->
 {% block content %}
 
 <div class="toolbar">
@@ -73,5 +76,26 @@
   {% endfor %}
 </div>
 
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Pages">
+  {% if page > 1 %}
+    <a href="{{ url_for('post.home', page=page - 1, **filter_args) }}">‹ Previous</a>
+  {% endif %}
+
+  {% for n in range(1, total_pages + 1) %}
+    {% if n == 1 or n == total_pages or (n >= page - 1 and n <= page + 1) %}
+      <a href="{{ url_for('post.home', page=n, **filter_args) }}"
+         {% if n == page %}class="active" aria-current="page"{% endif %}>{{ n }}</a>
+    {% elif n == page - 2 or n == page + 2 %}
+      <span class="ellipsis">…</span>
+    {% endif %}
+  {% endfor %}
+
+  {% if page < total_pages %}
+    <a href="{{ url_for('post.home', page=page + 1, **filter_args) }}">Next ›</a>
+  {% endif %}
+</nav>
+{% endif %}
 
 {% endblock %}
