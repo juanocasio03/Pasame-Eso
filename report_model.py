@@ -1,5 +1,5 @@
 import sqlite3
-
+from pathlib import Path
 #Allowed values matching check constraints in schema
 ALLOWED_REASONS = {"innapropriate", "incorrect", "plagiarism", "duplicate", "other"}
 ALLOWED_STATUSES = {"pending", "viewed", "resolved"}
@@ -105,21 +105,31 @@ class ReportModel:
             return False, "Invalid status value."
 
         row = self.conn.execute(
-            'SELECT id, post_id FROM "report" WHERE id = ?',
+            """
+            SELECT r.id, r.post_id, p.file_path
+            FROM "report" r
+            JOIN "post" p ON p.id = r.post_id
+            WHERE r.id = ?
+            """,
             (report_id,),
             ).fetchone()
         if not row:
             return False, "Report not found."
 
-        #Update report status
+        if remove_post:
+            #Deleting the post also deletes all its reports (ON DELETE CASCADE)
+            self.conn.execute('DELETE FROM "post" WHERE id = ?', (row["post_id"],))
+            self.conn.commit()
+
+            #Remove the uploaded file from disk
+            file_path = Path(row["file_path"])
+            if file_path.exists() and file_path.is_file():
+                file_path.unlink()
+            return True, "Post and its reports removed."
+
         self.conn.execute(
             'UPDATE "report" SET status = ? WHERE id = ?',
             (new_status, report_id),
             )
-
-        #Remove offending post
-        if remove_post:
-            self.conn.execute('DELETE FROM "post" WHERE id = ?', (row["post_id"],))
-
         self.conn.commit()
         return True, "Report updated."
