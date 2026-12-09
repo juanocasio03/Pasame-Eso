@@ -1,4 +1,6 @@
 import os
+import math
+
 from pathlib import Path
 from flask import (
     Blueprint,
@@ -17,6 +19,7 @@ from post_model import PostModel
 from notifications import notify_post_removed
 
 MAX_REASON_LENGTH = 500
+PER_PAGE = 5
 
 #Blueprint for study note feed, uploads, reviews and comments
 post_bp = Blueprint("post", __name__)
@@ -50,6 +53,22 @@ def home():
     course_code = request.args.get("course_code", "")
     prof_name = request.args.get("prof_name", "")
     resource_type = request.args.get("resource_type", "")
+    courses = model.get_courses_list()
+    professors = model.get_professors_list()
+
+    #how many pages the filtered results need (at least 1)
+    total = model.count_posts(
+        query = q,
+        course_code = course_code,
+        prof_name = prof_name,
+        resource_type = resource_type,
+        )
+    total_pages = max(1, math.ceil(total / PER_PAGE)) 
+
+    #Page number from the URL (?page=2); invalid or missing means page 1
+    page = request.args.get("page", 1, type=int)
+    page = max(page, 1)                                     # no page 0 or negative pages
+    offset = (page - 1) * PER_PAGE                          # page 1 skips 0, page 2 skips 5, and so on
 
     #Get filtered posts ranked by rating and creation time
     posts = model.search_posts(
@@ -57,7 +76,12 @@ def home():
         course_code = course_code,
         prof_name = prof_name,
         resource_type = resource_type,
+        offset = offset,
+        limit = PER_PAGE
         )
+    #Current filters without "page", so page links keep the filters
+    filter_args = {k: v for k, v in request.args.items() if k != "page"}   # creates filter_args
+    
     return render_template(
         "home.html",
         posts = posts,
@@ -65,6 +89,11 @@ def home():
         course_code = course_code,
         prof_name = prof_name,
         resource_type = resource_type,
+        courses = courses,
+        professors = professors,
+        page = page,
+        total_pages = total_pages,
+        filter_args = filter_args,
         )
 
 @post_bp.route("/posts/new", methods = ["GET", "POST"])

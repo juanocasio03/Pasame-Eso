@@ -1,30 +1,101 @@
 <!-- PLACE HOLDER FOR HOME PAGE -->
 
+<!-- topbar logo, search bar and user menu -->
+{% extends "base.html" %}
 
-<!doctype html><title>PasameEso</title>
-{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
-{% if session.user_id %}
-  <p>Logged in as {{ session.username }} ({{ session.role }})</p>
-  <form method="post" action="{{ url_for('logout') }}"><button>Log out</button></form>
-  <a href="{{ url_for('post.create_post') }}">Create post</a>
-  {% if session.role == 'moderator' %} | <a href="{{ url_for('report.moderator_queue') }}">Moderator queue</a>{% endif %}
-{% else %}
-  <a href="{{ url_for('login') }}">Log in</a> | <a href="{{ url_for('register') }}">Register</a>
-{% endif %}
-<form method="get">
-  <input name="q" value="{{ q }}" placeholder="Search">
-  <input name="course_code" value="{{ course_code }}" placeholder="CCOM4030">
-  <input name="prof_name" value="{{ prof_name }}" placeholder="Professor">
-  <select name="resource_type"><option value="">Any type</option>
-    {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
-      <option value="{{ t }}" {% if t == resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
-  </select>
-  <button>Search</button>
-</form>
-<ul>
+{% block title %}Home{% endblock %}
+
+<!-- Houses create post and filters for posts-->
+{% block content %}
+
+<div class="toolbar">
+  {% if session.user_id %}
+    <a class="btn-primary btn-small" href="{{ url_for('post.create_post') }}">+ Create Post</a>
+  {% endif %}
+
+  <form class="filters" method="get">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input name="course_code" list="course-options" value="{{ courses_code }}" placeholder="Course">
+      <datalist id="course-options">
+        {% for c in courses%}
+          <option value="{{ c }}">
+        {% endfor %}
+    </datalist>
+    <input name="prof_name" list="professor-options" value="{{ prof_name }}" placeholder="Professor">
+      <datalist id="professor-options">
+        {% for p in professors %}
+          <option value="{{ p }}">
+        {% endfor %}
+    </datalist>
+    <select name="resource_type">
+      <option value="">Any type</option>
+      {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
+        <option value="{{ t }}" {% if t == resource_type %}selected{% endif %}>{{ t|replace('_', ' ') }}</option>
+      {% endfor %}
+    </select>
+    <button>Filter</button>
+  </form>
+</div>
+
+<div class="feed">
 {% for p in posts %}
-  <li><a href="{{ url_for('post.post_detail', post_id=p.id) }}">{{ p.course_code }} – {{ p.title }}</a>
-    · {{ p.resource_type }} · {{ p.file_format|upper }} · by {{ p.author_username }}
-    · {{ '%.1f'|format(p.avg_rating) }} ({{ p.rating_count }})</li>
-{% else %}<li>No posts yet.</li>{% endfor %}
-</ul>
+  <a class="post-card" href="{{ url_for('post.post_detail', post_id=p.id) }}">
+      <h3 class="post-title">{{ p.course_code }} – {{ p.title }}</h3>
+      <p class="post-desc">{{ p.description }}</p>
+
+      <div class="post-tags">
+        <span class="tag">{{ p.course_code|lower }}</span>
+        <span class="tag">{{ p.resource_type|replace('_', ' ') }}</span>
+        <span class="tag">{{ p.file_format|upper }}</span>
+      </div>
+
+      <div class="post-meta">
+        <div class="post-author">
+          <strong>{{ p.author_username }}</strong>
+          <small>{{ p.create_date }}</small>
+        </div>
+        <div class="post-rating-stars ">
+          {% for i in range(1, 6) %}
+            {% if p.avg_rating >= i %}
+              <span class="star full">★</span>
+            {% elif p.avg_rating >= i - 0.5 %}
+              <span class="star half">★</span>
+            {% else %}
+              <span class="star empty">★</span>
+            {% endif %}
+          {% endfor %}
+          <span class="post-rating">{{ '%.1f'|format(p.avg_rating) }} ({{ p.rating_count }})</span>
+        </div>
+        <div class="post-comments">💬 {{ p.comment_count }}</div>
+      </div>
+    </a>
+
+
+  {% else %}
+    <p class="empty">No posts yet.</p>
+  {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Pages">
+  {% if page > 1 %}
+    <a href="{{ url_for('post.home', page=page - 1, **filter_args) }}">‹ Previous</a>
+  {% endif %}
+
+  {% for n in range(1, total_pages + 1) %}
+    {% if n == 1 or n == total_pages or (n >= page - 1 and n <= page + 1) %}
+      <a href="{{ url_for('post.home', page=n, **filter_args) }}"
+         {% if n == page %}class="active" aria-current="page"{% endif %}>{{ n }}</a>
+    {% elif n == page - 2 or n == page + 2 %}
+      <span class="ellipsis">…</span>
+    {% endif %}
+  {% endfor %}
+
+  {% if page < total_pages %}
+    <a href="{{ url_for('post.home', page=page + 1, **filter_args) }}">Next ›</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% endblock %}

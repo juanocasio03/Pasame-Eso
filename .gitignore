@@ -224,3 +224,9 @@ uploads/*
 pasameeso.db
 local_tests/*
 .env*:Zone.Identifier
+
+#MacOS 
+.DS_Store
+
+# MacOs
+.DS_Store

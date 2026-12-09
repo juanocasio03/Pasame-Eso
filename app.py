@@ -5,6 +5,7 @@ import bcrypt
 from datetime import timedelta, datetime, timezone
 from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
 from zoneinfo import ZoneInfo
+from flask_bootstrap import Bootstrap4
 
 
 app = Flask(__name__)
@@ -106,12 +107,15 @@ def login():
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
 
+@app.route("/home", methods=["GET"])
+def index():
+    return render_template("home.html")
+
 
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("login"))  
-
 
 from post_routes import post_bp
 from report_routes import report_bp
