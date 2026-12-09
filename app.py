@@ -100,7 +100,7 @@ def login():
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
 
-@app.route("/", methods=["GET"])
+@app.route("/home", methods=["GET"])
 def index():
     return render_template("home.html")
 
@@ -109,7 +109,6 @@ def index():
 def logout():
     session.clear()
     return redirect(url_for("login"))  
-
 
 from post_routes import post_bp
 from report_routes import report_bp

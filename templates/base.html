@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PasameEso{% endblock %} · PasameEso</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="topbar-brand" href="{{ url_for('post.home') }}">
+      <span>PasameEso</span>
+      <img src="{{ url_for('static', filename='img/logo.png') }}" width="40" height="34" alt="">
+    </a>
+
+    <form class="topbar-search" method="get" action="{{ url_for('post.home') }}">
+      <input name="q" value="{{ request.args.get('q', '') }}"
+             placeholder="Search by course, professor, or keyword...">
+    </form>
+<nav class="topbar-user">
+  {% if session.user_id %}
+    <details class="user-menu">
+      <summary>{{ session.username }} ▾</summary>
+
+      <div class="user-menu-items">
+        {% if session.role == 'moderator' %}
+          <a href="{{ url_for('report.moderator_queue') }}">Moderator queue</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <button type="submit">Log out</button>
+        </form>
+      </div>
+    </details>
+  {% else %}
+    <a href="{{ url_for('login') }}">Log in</a>
+    <a href="{{ url_for('register') }}">Create account</a>
+  {% endif %}
+</nav>
+
+  </header>
+
+  <main class="page">
+    {% for message in get_flashed_messages() %}
+      <p class="flash" role="alert">{{ message }}</p>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+</body>
+</html>

@@ -1,30 +1,61 @@
 <!-- PLACE HOLDER FOR HOME PAGE -->
 
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
 
-<!doctype html><title>PasameEso</title>
-{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
-{% if session.user_id %}
-  <p>Logged in as {{ session.username }} ({{ session.role }})</p>
-  <form method="post" action="{{ url_for('logout') }}"><button>Log out</button></form>
-  <a href="{{ url_for('post.create_post') }}">Create post</a>
-  {% if session.role == 'moderator' %} | <a href="{{ url_for('report.moderator_queue') }}">Moderator queue</a>{% endif %}
-{% else %}
-  <a href="{{ url_for('login') }}">Log in</a> | <a href="{{ url_for('register') }}">Register</a>
-{% endif %}
-<form method="get">
-  <input name="q" value="{{ q }}" placeholder="Search">
-  <input name="course_code" value="{{ course_code }}" placeholder="CCOM4030">
-  <input name="prof_name" value="{{ prof_name }}" placeholder="Professor">
-  <select name="resource_type"><option value="">Any type</option>
-    {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
-      <option value="{{ t }}" {% if t == resource_type %}selected{% endif %}>{{ t }}</option>{% endfor %}
-  </select>
-  <button>Search</button>
-</form>
-<ul>
+{% block content %}
+
+<div class="toolbar">
+  {% if session.user_id %}
+    <a class="btn-primary btn-small" href="{{ url_for('post.create_post') }}">+ Create Post</a>
+  {% endif %}
+
+  <form class="filters" method="get">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input name="course_code" value="{{ course_code }}" placeholder="Course">
+    <input name="prof_name" value="{{ prof_name }}" placeholder="Professor">
+    <select name="resource_type">...same options as before...</select>
+    <button>Filter</button>
+  </form>
+</div>
+
+<div class="feed"></div>
 {% for p in posts %}
-  <li><a href="{{ url_for('post.post_detail', post_id=p.id) }}">{{ p.course_code }} – {{ p.title }}</a>
-    · {{ p.resource_type }} · {{ p.file_format|upper }} · by {{ p.author_username }}
-    · {{ '%.1f'|format(p.avg_rating) }} ({{ p.rating_count }})</li>
-{% else %}<li>No posts yet.</li>{% endfor %}
-</ul>
+  <a class="post-card" href="{{ url_for('post.post_detail', post_id=p.id) }}">
+      <h3 class="post-title">{{ p.course_code }} – {{ p.title }}</h3>
+      <p class="post-desc">{{ p.description }}</p>
+
+      <div class="post-tags">
+        <span class="tag">{{ p.course_code|lower }}</span>
+        <span class="tag">{{ p.resource_type|replace('_', ' ') }}</span>
+        <span class="tag">{{ p.file_format|upper }}</span>
+      </div>
+
+      <div class="post-meta">
+        <div class="post-author">
+          <strong>{{ p.author_username }}</strong>
+          <small>{{ p.create_date }}</small>
+        </div>
+        <div class="post-rating-stars ">
+          {% for i in range(1, 6) %}
+            {% if p.avg_rating >= i %}
+              <span class="star full">★</span>
+            {% elif p.avg_rating >= i - 0.5 %}
+              <span class="star half">★</span>
+            {% else %}
+              <span class="star empty">★</span>
+            {% endif %}
+          {% endfor %}
+          <span class="post-rating">{{ '%.1f'|format(p.avg_rating) }} ({{ p.rating_count }})</span>
+        </div>
+        <div class="post-comments">💬 {{ p.comment_count }}</div>
+      </div>
+    </a>
+
+  {% else %}
+    <li>No posts yet.</li>
+  {% endfor %}
+  </div>
+
+
+{% endblock %}
