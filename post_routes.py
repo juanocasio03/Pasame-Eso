@@ -38,6 +38,8 @@ def home():
     course_code = request.args.get("course_code", "")
     prof_name = request.args.get("prof_name", "")
     resource_type = request.args.get("resource_type", "")
+    courses = model.get_courses_list()
+    professors = model.get_professors_list()
 
     #Get filtered posts ranked by rating and creation time
     posts = model.search_posts(
@@ -53,6 +55,8 @@ def home():
         course_code = course_code,
         prof_name = prof_name,
         resource_type = resource_type,
+        courses = courses,
+        professors = professors,
         )
 
 @post_bp.route("/posts/new", methods = ["GET", "POST"])
