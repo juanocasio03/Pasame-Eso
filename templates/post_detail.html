@@ -7,6 +7,9 @@
 <a href="{{ url_for('post.home') }}">‹ Back</a>
 <h1>{{ post.course_code }} – {{ post.title }}</h1>
 <p>{{ post.prof_name }} · {{ post.resource_type }} · {{ post.file_format|upper }} · by {{ post.author_username }} · {{ post.create_date }}</p>
+{% if post.update_date != post.create_date %}
+  <p><small>Last updated: {{ post.update_date|localtime }}</small></p>
+{% endif %}
 <p>Rating {{ '%.1f'|format(post.avg_rating) }} ({{ post.rating_count }}) · File check: {{ integrity.status }}</p>
 <p>{{ post.description }}</p>
 
@@ -35,10 +38,17 @@
     <input name="description" placeholder="Details (optional)"><button>Report</button>
   </form>
   
-  
+  {% if session.role == 'moderator' %}
+    <a href="{{ url_for('post.edit_post', post_id=post.id) }}">Edit post</a>
+  {% endif %}
 
-  {% if session.user_id == post.user_id or session.role == 'moderator' %}
+  {% if session.user_id == post.user_id %}
     <form method="post" action="{{ url_for('post.delete_post', post_id=post.id) }}"><button>Delete post</button></form>
+  {% elif session.role == 'moderator' %}
+    <form method="post" action="{{ url_for('post.delete_post', post_id=post.id) }}">
+      <textarea name="reason" maxlength="500" required placeholder="Reason for removal (sent to the author)"></textarea>
+      <button>Remove post</button>
+    </form>
   {% endif %}
 {% endif %}
 <h2>Comments</h2>

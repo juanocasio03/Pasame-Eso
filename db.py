@@ -1,5 +1,5 @@
-Made by: Juan Ocasio
-Date: 11/24/2026
+#Made by: Juan Ocasio
+#Date: 11/24/2026
 
 import sqlite3
 

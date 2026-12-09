@@ -2,9 +2,9 @@ import os # NEW
 import sqlite3
 import bcrypt
 
-
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
+from zoneinfo import ZoneInfo
 from flask_bootstrap import Bootstrap4
 
 
@@ -30,6 +30,13 @@ def get_db():
         g.db.row_factory = sqlite3.Row                 # lets you write user["email"]
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
+
+# Template filter to convert UTC time to local time
+@app.template_filter("localtime")
+def localtime(value):
+    #"2026-12-08 23:15:00" (UTC) -> "12/08/2026 07:15 PM" (Puerto Rico)
+    dt = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    return dt.astimezone(ZoneInfo("America/Puerto_Rico")).strftime("%m/%d/%Y %I:%M %p")
 
 # cleans up database connection after request is done
 @app.teardown_appcontext

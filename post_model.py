@@ -98,6 +98,58 @@ class PostModel:
         except sqlite3.IntegrityError:
             return False, "A post with this same file already exists for this course."
 
+
+    def _clean_fields(self, title, resource_type, course_code, prof_name, description):
+        #Same rules as create_post, returns (error, cleaned_values)
+        clean = {
+            "title": title.strip(),
+            "resource_type": resource_type.strip(),
+            "course_code": course_code.strip().upper(),
+            "prof_name": prof_name.strip(),
+            "description": description.strip(),
+        }
+        if not clean["title"] or len(clean["title"]) > 100:
+            return "Title is required and must be less than 100 characters.", None
+        if clean["resource_type"] not in ALLOWED_RESOURCE_TYPES:
+            return "Invalid resource type.", None
+        if not COURSE_CODE_RE.match(clean["course_code"]):
+            return "Course code must follow format <DEPT><NUM>, example: 'CCOM4020'.", None
+        if not clean["prof_name"] or len(clean["prof_name"]) > 25:
+            return "Professor name is required and must be less than 25 characters.", None
+        if len(clean["description"]) > 3000:
+            return "Description must be less than 3000 characters.", None
+        return None, clean
+
+    def update_post(self, post_id, actor_role, title, resource_type,
+                    course_code, prof_name, description) -> tuple[bool, str]:
+        #Moderators can edit a post's details (not the file)
+        if actor_role != "moderator":
+            return False, "Only moderators can edit posts."
+
+        error, clean = self._clean_fields(title, resource_type, course_code, prof_name, description)
+        if error:
+            return False, error
+
+        try:
+            cur = self.conn.execute(
+                """
+                UPDATE "post"
+                SET title = ?, resource_type = ?, course_code = ?,
+                    prof_name = ?, description = ?, update_date = CURRENT_TIMESTAMP
+                WHERE id = ?
+                """,
+                (clean["title"], clean["resource_type"], clean["course_code"],
+                 clean["prof_name"], clean["description"], post_id),
+                )
+            self.conn.commit()
+        except sqlite3.IntegrityError:
+            #Changing the course can collide with the same file already posted there
+            return False, "That course already has a post with this same file."
+
+        if cur.rowcount == 0:
+            return False, "Post not found."
+        return True, "Post updated."
+
     def verify_post_file(self, post_id: int) -> dict:
         #Recompute SHA-256 on disk and compare vs stored file_hash
         row = self.conn.execute(
@@ -249,6 +301,20 @@ class PostModel:
             (post_id,),
             ).fetchall()
         return[dict(r) for r in rows]
+
+        #query to get the post owner and their contact info for notifications
+    def get_post_owner(self, post_id: int) -> dict | None:
+        #Post title plus the author's contact info, used for notifications
+        row = self.conn.execute(
+            """
+            SELECT p.id, p.title, p.course_code, p.user_id, u.username, u.email
+            FROM "post" p
+            JOIN "user" u ON u.id = p.user_id
+            WHERE p.id = ?
+            """,
+            (post_id,),
+            ).fetchone()
+        return dict(row) if row else None
 
     def delete_post(self, post_id: int, actor_id: int, actor_role: str) -> tuple[bool, str]:
         #Delete a post if requested by original poster or moderator

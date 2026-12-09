@@ -171,3 +171,4 @@ wrapt==1.15.0
 wsaccel==0.6.3
 zipp==1.0.0
 zope.interface==6.1
+python-dotenv
