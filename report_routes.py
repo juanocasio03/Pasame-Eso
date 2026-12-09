@@ -1,5 +1,6 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 from report_model import ReportModel
+from post_routes import moderator_remove_post
 
 #Blueprint for submitting user reports and managing mod queue
 report_bp = Blueprint("report", __name__)
@@ -13,7 +14,7 @@ def _require_login():
     #Redirect logged out visitors to login page
     if "user_id" not in session:
         flash("Please log in first.")
-        return redirect(url_for("user.login", next = request.path))
+        return redirect(url_for("login", next = request.path))
     return None
 
 def _require_moderator():
@@ -71,11 +72,17 @@ def set_report_status(report_id: int):
     if guard:
         return guard
 
-    ok, msg = _report_model().update_report_status(
-        report_id = report_id,
-        actor_role = session.get("role", ""),
-        new_status = request.form.get("status", "viewed"),
-        remove_post = request.form.get("remove_post") == "on",
-        )
+    if request.form.get("remove_post") == "on":
+        #Delete the reported post and email its author the reason
+        report = _report_model().get_report(report_id)
+        if not report:
+            abort(404)
+        ok, msg = moderator_remove_post(report["post_id"], request.form.get("reason", ""))
+    else:
+        ok, msg = _report_model().update_report_status(
+            report_id = report_id,
+            actor_role = session.get("role", ""),
+            new_status = request.form.get("status", "viewed"),
+            )
     flash(msg)
     return redirect(url_for("report.moderator_queue"))
