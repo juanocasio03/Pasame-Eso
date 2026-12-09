@@ -477,3 +477,47 @@ a { color: inherit; }
   background-clip: text;
   color: transparent;
 }
+
+/* ---------- Filters ---------- */
+.filters input,
+.filters select,
+.filters button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--plata);
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--porcelana);
+  font: inherit;
+  font-size: 13px;
+}
+
+.filters input { width: 130px; }
+.filters input::placeholder { color: var(--porcelana); }   /* reads like a button label, as in the design */
+
+.filters input:focus,
+.filters select:focus {
+  outline: none;
+  border-color: var(--gallito);                  /* same focus color as the login inputs */
+}
+
+/* Remove the browser's own arrow and draw ours */
+.filters select,
+.filters input[list] {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;                           /* room for the arrow */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23FDFFFC' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+.filters select option { color: var(--grafito); }   /* the open list has a light background, so use dark text */
+
+.filters button {
+  background: var(--gallito);
+  border-color: var(--gallito);
+  font-weight: 600;
+  cursor: pointer;
+}
