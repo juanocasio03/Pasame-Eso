@@ -293,8 +293,8 @@ a { color: inherit; }
 }
 
 .topbar-search {
-  flex: 1;                            /* take the leftover space... */
-  max-width: 420px;                   /* ...up to this width */
+  flex: 1;                            /* take the leftover space*/
+  max-width: 420px;                   /* up to this width */
 }
 
 .topbar-search input {
@@ -493,7 +493,7 @@ a { color: inherit; }
 }
 
 .filters input { width: 130px; }
-.filters input::placeholder { color: var(--porcelana); }   /* reads like a button label, as in the design */
+.filters input::placeholder { color: var(--porcelana); }   
 
 .filters input::-webkit-calendar-picker-indicator {
   opacity: 0;
@@ -503,10 +503,10 @@ a { color: inherit; }
 .filters input:focus,
 .filters select:focus {
   outline: none;
-  border-color: var(--gallito);                  /* same focus color as the login inputs */
+  border-color: var(--gallito);                
 }
 
-/* Remove the browser's own arrow and draw ours */
+/* Remove the browser's own arrow and draw a selected one */
 .filters select,
 .filters input[list] {
   padding-right: 28px;                           /* room for the arrow */
@@ -528,4 +528,37 @@ a { color: inherit; }
   border-color: var(--gallito);
   font-weight: 600;
   cursor: pointer;
+}
+
+/* ---------- Pagination ---------- */
+.pagination {
+  display: flex;
+  justify-content: center;   /* centered under the feed */
+  align-items: center;
+  gap: 6px;
+  margin: 24px 0 48px;
+  font-size: 13px;
+}
+
+.pagination a,
+.pagination .ellipsis {
+  min-width: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--porcelana);
+}
+
+.pagination a:hover {
+  background: rgba(253, 255, 252, 0.08);
+}
+
+.pagination a.active {
+  background: var(--gallito);   
+  font-weight: 700;
+}
+
+.pagination .ellipsis {
+  color: var(--plata);
 }
