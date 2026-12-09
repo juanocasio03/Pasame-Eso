@@ -194,7 +194,95 @@ class PostModel:
             ).fetchone()
         return dict(row) if row else None
 
+    def _build_filters(
+        self,
+        query: str = "",
+        course_code: str = "",
+        prof_name: str = "",
+        resource_type: str = "",
+        ) -> tuple[str, list]:
+        #Builds the WHERE clause and its parameters for the feed filters
+        #Shared by search_posts() and count_posts() so both always use the same filters
+        clauses = ["1 = 1"]
+        params: list = []
+
+        if course_code.strip():
+            clauses.append("UPPER(p.course_code) = UPPER(?)")
+            params.append(course_code.strip())
+
+        if prof_name.strip():
+            clauses.append("LOWER(p.prof_name) LIKE LOWER(?)")
+            params.append(f"%{prof_name.strip()}%")
+
+        if resource_type.strip():
+            clauses.append("p.resource_type = ?")
+            params.append(resource_type.strip())
+
+        if query.strip():
+            term = f"%{query.strip()}%"
+            clauses.append(
+                """
+                (p.title LIKE ? OR p.description LIKE ?
+                OR p.course_code LIKE ? OR p.prof_name LIKE ?)
+                """
+            )
+            params.extend([term, term, term, term])
+
+        return " AND ".join(clauses), params
+
     def search_posts(
+        self,
+        query: str = "",
+        course_code: str = "",
+        prof_name: str = "",
+        resource_type: str = "",
+        limit: int | None = None,
+        offset: int = 0,
+        ) -> list[dict]:
+        #Filtering posts by keyword, course code, professor or resource type
+        where_sql, params = self._build_filters(query, course_code, prof_name, resource_type)
+
+        sql = f"""
+            SELECT p.*,
+                   u.username AS author_username,
+                   COALESCE(AVG(r.stars), 0.0) AS avg_rating,
+                   COUNT(DISTINCT r.user_id) AS rating_count,
+                   (SELECT COUNT(*) FROM "comment" c WHERE c.post_id = p.id) AS comment_count
+                FROM "post" p
+                JOIN "user" u ON u.id = p.user_id
+                LEFT JOIN "rating" r ON r.post_id = p.id
+                WHERE {where_sql}
+                GROUP BY p.id
+                ORDER BY avg_rating DESC, p.create_date DESC
+            """
+
+        #Only one page of results when a limit is given
+        if limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+
+        rows = self.conn.execute(sql, tuple(params)).fetchall()
+        return [dict(r) for r in rows]
+
+    def count_posts(
+        self,
+        query: str = "",
+        course_code: str = "",
+        prof_name: str = "",
+        resource_type: str = "",
+        ) -> int:
+        #Number of posts matching the filters (for pagination)
+        where_sql, params = self._build_filters(query, course_code, prof_name, resource_type)
+        row = self.conn.execute(
+            f'SELECT COUNT(*) FROM "post" p WHERE {where_sql}',
+            tuple(params),
+            ).fetchone()
+        return row[0]  
+    
+######################################################################################
+
+#old search wont delete yet
+    def old_search_posts(
         self,
         query: str = "",
         course_code: str = "",
@@ -245,6 +333,8 @@ class PostModel:
             tuple(params),
             ).fetchall()
         return [dict(r) for r in rows]
+
+######################################################################################
 
     def set_rating(self, user_id: int, post_id: int, stars: float) -> tuple[bool, str]:
         #Add or update a users star rating on a post
