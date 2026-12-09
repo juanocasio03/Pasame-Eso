@@ -14,6 +14,9 @@ from flask import (
     )
 from werkzeug.utils import secure_filename
 from post_model import PostModel
+from notifications import notify_post_removed
+
+MAX_REASON_LENGTH = 500
 
 #Blueprint for study note feed, uploads, reviews and comments
 post_bp = Blueprint("post", __name__)
@@ -28,6 +31,15 @@ def _require_login():
     if "user_id" not in session:
         flash("Please log in first.")
         return redirect(url_for("login", next = request.path))
+    return None
+
+def _require_moderator():
+    #User must be logged in and be a moderator
+    guard = _require_login()
+    if guard:
+        return guard
+    if session.get("role") != "moderator":
+        abort(403)
     return None
 
 @post_bp.route("/", methods=["GET"])
@@ -170,21 +182,60 @@ def add_comment(post_id: int):
     flash("Comment added." if ok else str(result))
     return redirect(url_for("post.post_detail", post_id = post_id))
 
+def moderator_remove_post(post_id: int, reason: str) -> tuple[bool, str]:
+    #Delete someone else's post as a moderator and email the author the reason
+    reason = reason.strip()
+    if not reason:
+        return False, "Please give a reason for removing this post."
+    if len(reason) > MAX_REASON_LENGTH:
+        return False, f"The reason must be {MAX_REASON_LENGTH} characters or less."
+
+    model = _post_model()
+    owner = model.get_post_owner(post_id)
+    if not owner:
+        return False, "Post not found."
+
+    ok, msg = model.delete_post(
+        post_id = post_id,
+        actor_id = int(session["user_id"]),
+        actor_role = session.get("role", ""),
+        )
+    if not ok:
+        return False, msg
+
+    if notify_post_removed(owner, reason):
+        return True, f"Post removed. {owner['username']} was notified by email."
+    return True, "Post removed, but the notification email could not be sent."
+
 @post_bp.route("/posts/<int:post_id>/delete", methods=["POST"])
 def delete_post(post_id: int):
-    #Only allow original poster or moderator to delete
+    #Authors delete their own posts; moderators must give a reason
     guard = _require_login()
     if guard:
         return guard
 
-    ok, msg = _post_model().delete_post(
-        post_id = post_id,
-        actor_id = int(session["user_id"]),
-        actor_role = session.get("role", "contributor"),
-        )
-    flash(msg)
-    return redirect(url_for("post.home"))
+    model = _post_model()
+    owner = model.get_post_owner(post_id)
+    if not owner:
+        abort(404)
 
+    if owner["user_id"] == session["user_id"]:
+        #Deleting your own post: no reason or email needed
+        ok, msg = model.delete_post(
+            post_id = post_id,
+            actor_id = int(session["user_id"]),
+            actor_role = session.get("role", "contributor"),
+            )
+    elif session.get("role") == "moderator":
+        ok, msg = moderator_remove_post(post_id, request.form.get("reason", ""))
+    else:
+        abort(403)
+
+    flash(msg)
+    if not ok:
+        return redirect(url_for("post.post_detail", post_id = post_id))
+    return redirect(url_for("post.home"))
+    
 #added route to serve files inline for browser display
 @post_bp.route("/posts/<int:post_id>/file", methods=["GET"])
 def view_file(post_id: int):
@@ -199,3 +250,35 @@ def view_file(post_id: int):
         abort(404)
 
     return send_file(post["file_path"])
+
+#route to edit post details, only accessible by moderators
+@post_bp.route("/posts/<int:post_id>/edit", methods=["GET", "POST"])
+def edit_post(post_id: int):
+    #Only moderators can edit post details
+    guard = _require_moderator()
+    if guard:
+        return guard
+
+    model = _post_model()
+    post = model.get_post(post_id)
+    if not post:
+        abort(404)
+
+    if request.method == "POST":
+        ok, msg = model.update_post(
+            post_id = post_id,
+            actor_role = session.get("role", ""),
+            title = request.form.get("title", ""),
+            resource_type = request.form.get("resource_type", ""),
+            course_code = request.form.get("course_code", ""),
+            prof_name = request.form.get("prof_name", ""),
+            description = request.form.get("description", ""),
+            )
+        flash(msg)
+        if ok:
+            return redirect(url_for("post.post_detail", post_id = post_id))
+        #Keep what the moderator typed so they can fix it
+        post.update(request.form.to_dict())
+        return render_template("post_form.html", post = post, editing = True), 400
+
+    return render_template("post_form.html", post = post, editing = True)

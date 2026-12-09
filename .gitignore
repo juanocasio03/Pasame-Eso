@@ -222,3 +222,5 @@ __marimo__/
 # file uploads by users
 uploads/*
 pasameeso.db
+local_tests/*
+.env*:Zone.Identifier

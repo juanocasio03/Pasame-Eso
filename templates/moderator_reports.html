@@ -1,0 +1,31 @@
+<!-- PLACE HOLDER FOR MODERATOR QUEUE -->
+<!doctype html><title>Moderator queue</title>
+{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
+<a href="{{ url_for('post.home') }}">‹ Home</a>
+<h1>Reported posts</h1>
+<p>
+  <a href="{{ url_for('report.moderator_queue') }}">all</a>
+  {% for s in ['pending','viewed','resolved'] %}
+    | <a href="{{ url_for('report.moderator_queue', status=s) }}">{{ s }}</a>
+  {% endfor %}
+  (showing: {{ active_status }})
+</p>
+{% for r in reports %}
+  <div style="border:1px solid #999; padding:8px; margin:8px 0">
+    <a href="{{ url_for('post.post_detail', post_id=r.post_id) }}">{{ r.course_code }} – {{ r.post_title }}</a><br>
+    Reason: {{ r.reason }} · Reported by {{ r.reporter_username }} · {{ r.create_date }} · Status: <b>{{ r.status }}</b>
+    {% if r.description %}<p>{{ r.description }}</p>{% endif %}
+    <form method="post" action="{{ url_for('report.set_report_status', report_id=r.id) }}">
+      <select name="status">
+        {% for s in ['pending','viewed','resolved'] %}
+          <option {% if s == r.status %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+      <label><input type="checkbox" name="remove_post"> Delete this post</label>
+       <input name="reason" maxlength="500" placeholder="Reason (required when deleting)">
+      <button>Update</button>
+    </form>
+  </div>
+{% else %}
+  <p>No reports.</p>
+{% endfor %}

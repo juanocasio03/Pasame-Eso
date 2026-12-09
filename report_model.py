@@ -91,6 +91,12 @@ class ReportModel:
                 ).fetchall()
 
         return True, [dict(r) for r in rows]
+
+    def get_report(self, report_id: int) -> dict | None:
+        #Get a single report by id
+        row = self.conn.execute('SELECT * FROM "report" WHERE id = ?', (report_id,)).fetchone()
+        return dict(row) if row else None
+
     def update_report_status(
         self,
         report_id: int,
