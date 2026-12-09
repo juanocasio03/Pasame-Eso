@@ -270,7 +270,21 @@ class PostModel:
             file_path.unlink()
 
         return True, "Post deleted."
-        
+
+    def get_courses_list(self) -> list[str]:
+        #Get distinct course codes from posts
+        rows = self.conn.execute(
+            'SELECT DISTINCT course_code FROM "post" ORDER BY course_code'
+            ).fetchall()
+        return [r["course_code"] for r in rows]   
+
+    def get_professors_list(self) -> list[str]:
+        #Get distinct professor names from posts
+        rows = self.conn.execute(
+            'SELECT DISTINCT prof_name FROM "post" ORDER BY prof_name'
+            ).fetchall()
+        return [p["prof_name"] for p in rows]
+         
         
 
 
