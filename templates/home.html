@@ -12,14 +12,29 @@
 
   <form class="filters" method="get">
     <input type="hidden" name="q" value="{{ q }}">
-    <input name="course_code" value="{{ course_code }}" placeholder="Course">
-    <input name="prof_name" value="{{ prof_name }}" placeholder="Professor">
-    <select name="resource_type">...same options as before...</select>
+    <input name="course_code" list="course-options" value="{{ courses_code }}" placeholder="Course">
+      <datalist id="course-options">
+        {% for c in courses%}
+          <option value="{{ c }}">
+        {% endfor %}
+    </datalist>
+    <input name="prof_name" list="professor-options" value="{{ prof_name }}" placeholder="Professor">
+      <datalist id="professor-options">
+        {% for p in professors %}
+          <option value="{{ p }}">
+        {% endfor %}
+    </datalist>
+    <select name="resource_type">
+      <option value="">Any type</option>
+      {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
+        <option value="{{ t }}" {% if t == resource_type %}selected{% endif %}>{{ t|replace('_', ' ') }}</option>
+      {% endfor %}
+    </select>
     <button>Filter</button>
   </form>
 </div>
 
-<div class="feed"></div>
+<div class="feed">
 {% for p in posts %}
   <a class="post-card" href="{{ url_for('post.post_detail', post_id=p.id) }}">
       <h3 class="post-title">{{ p.course_code }} – {{ p.title }}</h3>
@@ -52,10 +67,11 @@
       </div>
     </a>
 
+
   {% else %}
-    <li>No posts yet.</li>
+    <p class="empty">No posts yet.</p>
   {% endfor %}
-  </div>
+</div>
 
 
 {% endblock %}
