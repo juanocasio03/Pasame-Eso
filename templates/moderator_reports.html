@@ -1,31 +1,188 @@
-<!-- PLACE HOLDER FOR MODERATOR QUEUE -->
-<!doctype html><title>Moderator queue</title>
-{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
-<a href="{{ url_for('post.home') }}">‹ Home</a>
-<h1>Reported posts</h1>
-<p>
-  <a href="{{ url_for('report.moderator_queue') }}">all</a>
-  {% for s in ['pending','viewed','resolved'] %}
-    | <a href="{{ url_for('report.moderator_queue', status=s) }}">{{ s }}</a>
-  {% endfor %}
-  (showing: {{ active_status }})
-</p>
+{% extends "base.html" %}
+
+{% block title %}Moderator Dashboard{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+
+<!-- load CSS for moderator styles -->
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/moderator.css') }}">
+{% endblock %}
+
+{% block content %}
+{# Labels for the reason values stored in the database #}
+{% set reason_labels = {
+  'innapropriate': 'Inappropriate content',
+  'incorrect': 'Incorrect information',
+  'plagiarism': 'Plagiarism',
+  'duplicate': 'Duplicate',
+  'other': 'Other'
+} %}
+
+{# The backend returns one row per report, newest first.
+   Collect the reported posts in that order so each post gets one row. #}
+{% set ns = namespace(post_ids=[]) %}
 {% for r in reports %}
-  <div style="border:1px solid #999; padding:8px; margin:8px 0">
-    <a href="{{ url_for('post.post_detail', post_id=r.post_id) }}">{{ r.course_code }} – {{ r.post_title }}</a><br>
-    Reason: {{ r.reason }} · Reported by {{ r.reporter_username }} · {{ r.create_date }} · Status: <b>{{ r.status }}</b>
-    {% if r.description %}<p>{{ r.description }}</p>{% endif %}
-    <form method="post" action="{{ url_for('report.set_report_status', report_id=r.id) }}">
-      <select name="status">
-        {% for s in ['pending','viewed','resolved'] %}
-          <option {% if s == r.status %}selected{% endif %}>{{ s }}</option>
-        {% endfor %}
-      </select>
-      <label><input type="checkbox" name="remove_post"> Delete this post</label>
-       <input name="reason" maxlength="500" placeholder="Reason (required when deleting)">
-      <button>Update</button>
-    </form>
-  </div>
-{% else %}
-  <p>No reports.</p>
+  {% if r.post_id not in ns.post_ids %}
+    {% set ns.post_ids = ns.post_ids + [r.post_id] %}
+  {% endif %}
 {% endfor %}
+
+<section class="mod-dashboard">
+  <header class="mod-header">
+    <h1>Moderator Dashboard</h1>
+    <p>Review reported posts. Posts with the most recent reports appear first.</p>
+    <span class="mod-tab">Report Queue ({{ reports|length }})</span>
+  </header>
+
+  <div class="mod-stats">
+    <div class="mod-stat">
+      <strong>{{ reports|length }}</strong>
+      <span>{{ 'Reports' if active_status == 'all' else active_status|capitalize ~ ' reports' }}</span>
+    </div>
+    <div class="mod-stat">
+      <strong>{{ ns.post_ids|length }}</strong>
+      <span>Posts reported</span>
+    </div>
+  </div>
+
+  <nav class="mod-controls" aria-label="Filter reports by status">
+    <span class="mod-controls-label">Status</span>
+    <div class="segmented">
+      {% for key, label in [('all', 'All'), ('pending', 'Pending'), ('viewed', 'Viewed'), ('resolved', 'Resolved')] %}
+        <a class="{{ 'active' if active_status == key }}"
+           href="{{ url_for('report.moderator_queue') if key == 'all' else url_for('report.moderator_queue', status=key) }}"
+           {% if active_status == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  {% if reports %}
+    <div class="mod-grid mod-table-head" aria-hidden="true">
+      <span>Post</span>
+      <span>Course</span>
+      <span>Reports</span>
+      <span>Most common reason</span>
+      <span>Latest report</span>
+      <span>Actions</span>
+    </div>
+
+    <div class="mod-list">
+      {% for pid in ns.post_ids %}
+        {% set items = reports|selectattr('post_id', 'equalto', pid)|list %}
+        {% set latest = items[0] %}
+
+        {# Most common reason for this post (ties go to the most recent one) #}
+        {% set rn = namespace(best='', best_count=0, seen=[]) %}
+        {% for it in items %}
+          {% if it.reason not in rn.seen %}
+            {% set rn.seen = rn.seen + [it.reason] %}
+            {% set count = items|selectattr('reason', 'equalto', it.reason)|list|length %}
+            {% if count > rn.best_count %}
+              {% set rn.best = it.reason %}
+              {% set rn.best_count = count %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+
+        {% set latest_time = (latest.create_date|localtime).split(' ', 1) %}
+        {% set pending = items|selectattr('status', 'equalto', 'pending')|list|length %}
+        {% set viewed = items|selectattr('status', 'equalto', 'viewed')|list|length %}
+        {% set resolved = items|selectattr('status', 'equalto', 'resolved')|list|length %}
+        {% set status_parts = [] %}
+        {% if pending %}{% set status_parts = status_parts + [pending ~ ' pending'] %}{% endif %}
+        {% if viewed %}{% set status_parts = status_parts + [viewed ~ ' viewed'] %}{% endif %}
+        {% if resolved %}{% set status_parts = status_parts + [resolved ~ ' resolved'] %}{% endif %}
+        {% set report_word = 'report' if items|length == 1 else 'reports' %}
+
+        <article class="mod-row">
+          <div class="mod-grid mod-row-main">
+            <div class="mod-post">
+              <a class="mod-post-title" href="{{ url_for('post.post_detail', post_id=pid) }}">
+                {{ latest.course_code }} – {{ latest.post_title }}
+              </a>
+              <span class="mod-post-sub">{{ status_parts|join(' · ') }}</span>
+            </div>
+
+            <div><span class="course-pill">{{ latest.course_code }}</span></div>
+
+            <div><span class="count-badge" title="{{ items|length }} {{ report_word }}">{{ items|length }}</span></div>
+
+            <div class="mod-reason">{{ reason_labels.get(rn.best, rn.best) }}</div>
+
+            <div class="mod-date">
+              {{ latest_time[0] }}
+              <small>{{ latest_time[1] }}</small>
+            </div>
+
+            <div class="mod-actions">
+              <a class="icon-btn" href="{{ url_for('post.edit_post', post_id=pid) }}" title="Edit post" aria-label="Edit post">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>
+              </a>
+
+              <details class="mod-delete">
+                <summary class="icon-btn danger" title="Remove post" aria-label="Remove post">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                </summary>
+                <form class="mod-delete-panel" method="post"
+                      action="{{ url_for('report.set_report_status', report_id=latest.id) }}">
+                  <input type="hidden" name="remove_post" value="on">
+                  <label for="reason-{{ pid }}">Reason for removal</label>
+                  <textarea id="reason-{{ pid }}" name="reason" maxlength="500" required
+                            placeholder="The author will receive this by email"></textarea>
+                  <p>Removes the post, its file and all of its reports.</p>
+                  <button type="submit" class="btn-primary btn-small">Remove post</button>
+                </form>
+              </details>
+            </div>
+          </div>
+
+          <details class="mod-reports" {% if loop.first %}open{% endif %}>
+            <summary>{{ items|length }} {{ report_word }}</summary>
+            <ul>
+              {% for it in items %}
+                <li class="mod-report">
+                  <div class="mod-report-text">
+                    <p>
+                      <span class="muted">@{{ it.reporter_username }} · {{ (it.create_date|localtime).split(' ', 1)[0] }} ·</span>
+                      {{ reason_labels.get(it.reason, it.reason) }}
+                      <span class="status-pill status-{{ it.status }}">{{ it.status|capitalize }}</span>
+                    </p>
+                    {% if it.description %}
+                      <p class="mod-report-desc">“{{ it.description }}”</p>
+                    {% endif %}
+                  </div>
+
+                  <div class="mod-report-actions">
+                    {% if it.status == 'pending' %}
+                      <form method="post" action="{{ url_for('report.set_report_status', report_id=it.id) }}">
+                        <input type="hidden" name="status" value="viewed">
+                        <button type="submit" class="icon-btn small" title="Mark as viewed"
+                                aria-label="Mark report by {{ it.reporter_username }} as viewed">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                      </form>
+                    {% endif %}
+                    {% if it.status != 'resolved' %}
+                      <form method="post" action="{{ url_for('report.set_report_status', report_id=it.id) }}">
+                        <input type="hidden" name="status" value="resolved">
+                        <button type="submit" class="icon-btn small" title="Resolve report"
+                                aria-label="Resolve report by {{ it.reporter_username }}">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                        </button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </details>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="mod-empty">
+      <p>No {{ '' if active_status == 'all' else active_status ~ ' ' }}reports.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
