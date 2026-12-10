@@ -7,7 +7,7 @@ PasameEso is a crowd-sourced repository of class notes, practice exams and study
 - Uploading files (up to 20 MB) with a title, course code, professor, type and description. A SHA-256 hash blocks uploading the same file twice to the same course and is checked again before every download.
 - A feed with keyword search, filters by course, professor and type, and 5 posts per page
 - Star ratings (0.5–5) and comments
-- Reporting posts, and a moderator queue for reviewing reports
+- Reporting posts, and a moderator dashboard for reviewing reports
 - Moderators can edit a post's details or remove the post. Removing a post requires a reason, which is emailed to its author.
 
 ## Tech stack
