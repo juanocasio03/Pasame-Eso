@@ -253,7 +253,7 @@ class PostModel:
                 LEFT JOIN "rating" r ON r.post_id = p.id
                 WHERE {where_sql}
                 GROUP BY p.id
-                ORDER BY avg_rating DESC, p.create_date DESC
+                ORDER BY avg_rating DESC, p.create_date DESC, p.id DESC
             """
 
         #Only one page of results when a limit is given
@@ -282,57 +282,57 @@ class PostModel:
 ######################################################################################
 
 #old search wont delete yet
-    def old_search_posts(
-        self,
-        query: str = "",
-        course_code: str = "",
-        prof_name: str = "",
-        resource_type: str = "",
-        ) -> list[dict]:
-        #Filtering posts by keyword, course code, professor or resource type
-        clauses = ["1 = 1"]
-        params: list = []
+    # def old_search_posts(
+    #     self,
+    #     query: str = "",
+    #     course_code: str = "",
+    #     prof_name: str = "",
+    #     resource_type: str = "",
+    #     ) -> list[dict]:
+    #     #Filtering posts by keyword, course code, professor or resource type
+    #     clauses = ["1 = 1"]
+    #     params: list = []
 
-        if course_code.strip():
-            clauses.append("UPPER(p.course_code) = UPPER(?)")
-            params.append(course_code.strip())
+    #     if course_code.strip():
+    #         clauses.append("UPPER(p.course_code) = UPPER(?)")
+    #         params.append(course_code.strip())
 
-        if prof_name.strip():
-            clauses.append("LOWER(p.prof_name) LIKE LOWER(?)")
-            params.append(f"%{prof_name.strip()}%")
+    #     if prof_name.strip():
+    #         clauses.append("LOWER(p.prof_name) LIKE LOWER(?)")
+    #         params.append(f"%{prof_name.strip()}%")
 
-        if resource_type.strip():
-            clauses.append("p.resource_type = ?")
-            params.append(resource_type.strip())
+    #     if resource_type.strip():
+    #         clauses.append("p.resource_type = ?")
+    #         params.append(resource_type.strip())
 
-        if query.strip():
-            term = f"%{query.strip()}%"
-            clauses.append(
-                """
-                (p.title LIKE ? OR p.description LIKE ?
-                OR p.course_code LIKE ? OR p.prof_name LIKE ?)
-                """
-            )
-            params.extend([term, term, term, term])
+    #     if query.strip():
+    #         term = f"%{query.strip()}%"
+    #         clauses.append(
+    #             """
+    #             (p.title LIKE ? OR p.description LIKE ?
+    #             OR p.course_code LIKE ? OR p.prof_name LIKE ?)
+    #             """
+    #         )
+    #         params.extend([term, term, term, term])
 
-        where_sql = " AND ".join(clauses)
-        rows = self.conn.execute(
-            f"""
-            SELECT p.*,
-                   u.username AS author_username,
-                   COALESCE(AVG(r.stars), 0.0) AS avg_rating,
-                   COUNT(DISTINCT r.user_id) AS rating_count,
-                   (SELECT COUNT(*) FROM "comment" c WHERE c.post_id = p.id) AS comment_count
-                FROM "post" p
-                JOIN "user" u ON u.id = p.user_id
-                LEFT JOIN "rating" r ON r.post_id = p.id
-                WHERE {where_sql}
-                GROUP BY p.id
-                ORDER BY avg_rating DESC, p.create_date DESC
-                """,
-            tuple(params),
-            ).fetchall()
-        return [dict(r) for r in rows]
+    #     where_sql = " AND ".join(clauses)
+    #     rows = self.conn.execute(
+    #         f"""
+    #         SELECT p.*,
+    #                u.username AS author_username,
+    #                COALESCE(AVG(r.stars), 0.0) AS avg_rating,
+    #                COUNT(DISTINCT r.user_id) AS rating_count,
+    #                (SELECT COUNT(*) FROM "comment" c WHERE c.post_id = p.id) AS comment_count
+    #             FROM "post" p
+    #             JOIN "user" u ON u.id = p.user_id
+    #             LEFT JOIN "rating" r ON r.post_id = p.id
+    #             WHERE {where_sql}
+    #             GROUP BY p.id
+    #             ORDER BY avg_rating DESC, p.create_date DESC
+    #             """,
+    #         tuple(params),
+    #         ).fetchall()
+    #     return [dict(r) for r in rows]
 
 ######################################################################################
 
