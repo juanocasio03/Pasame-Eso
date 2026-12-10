@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"            # open the app at http://localhost:8000
+    env_file:
+      - path: .env             # SECRET_KEY and MAIL_* settings (optional)
+        required: false
+    volumes:
+      - pasameeso-data:/app/data   # database and uploads survive restarts
+    restart: unless-stopped
+
+volumes:
+  pasameeso-data:

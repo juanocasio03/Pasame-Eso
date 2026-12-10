@@ -1,0 +1,16 @@
+.git
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+*.env
+pasameeso.db
+uploads/
+data/
+local_tests/
+*:Zone.Identifier
+.DS_Store
+Dockerfile
+compose.yaml

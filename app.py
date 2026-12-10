@@ -11,17 +11,15 @@ from zoneinfo import ZoneInfo
 app = Flask(__name__)
 
 
-app.secret_key = "dev-only-change-me"                 # signs the login cookie
-                                                      # "dev-only-change-me" is placeholder for local testing.
+app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me") # signs the login cookie
 app.permanent_session_lifetime = timedelta(minutes=30) # NFR-SEC-05
 
-#NEW---------------
-app.config["UPLOAD_FOLDER"] = os.path.join(app.root_path, "uploads")
+DATA_DIR = os.environ.get("DATA_DIR", app.root_path)
+app.config["UPLOAD_FOLDER"] = os.path.join(DATA_DIR, "uploads")
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024   # 20 MB upload limit
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
-#--------------------
 
-DATABASE = "pasameeso.db"
+DATABASE = os.path.join(DATA_DIR, "pasameeso.db")
 
 #Database connection functions
 def get_db():
