@@ -1,22 +1,179 @@
-<!-- PLACE HOLDER FOR CREATE / EDIT POST -->
-<!doctype html><title>{{ 'Edit post' if editing else 'New post' }}</title>
-{% for m in get_flashed_messages() %}<p><b>{{ m }}</b></p>{% endfor %}
-<h1>{{ 'Edit post' if editing else 'New post' }}</h1>
-<form method="post" enctype="multipart/form-data">
-  <p><input name="title" placeholder="Title" value="{{ post.title if post else '' }}" required></p>
-  <p><select name="resource_type">
-    {% for t in ['class_notes','practice_exam','study_guide','practice_exercises'] %}
-      <option {% if post and post.resource_type == t %}selected{% endif %}>{{ t }}</option>
-    {% endfor %}
-  </select></p>
-  <p><input name="course_code" placeholder="CCOM4030" value="{{ post.course_code if post else '' }}" required></p>
-  <p><input name="prof_name" placeholder="Professor" value="{{ post.prof_name if post else '' }}" required></p>
-  <p><textarea name="description" placeholder="Description">{{ post.description if post else '' }}</textarea></p>
-  {% if not editing %}<p><input type="file" name="file" required></p>{% endif %}
-  <button>{{ 'Save changes' if editing else 'Upload' }}</button>
-</form>
+{% extends "base.html" %}
+
+{# One template for both pages:
+   - Create post (post.create_post): any logged-in user, includes the file
+   - Edit post (post.edit_post, editing=True): moderators only, details only, the file can't change #}
+{% block title %}{{ 'Edit Post' if editing else 'Create Post' }}{% endblock %}
+{% block page_class %}page-post{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/post.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set type_options = [
+  ('class_notes', 'Class Notes'),
+  ('practice_exam', 'Practice Exam'),
+  ('study_guide', 'Study Guide'),
+  ('practice_exercises', 'Practice Exercises')
+] %}
+
+{# Field values: the post being edited, or what the user typed if the form came back with an error #}
+{% set f = post if post else request.form %}
+{% set title_value = f.get('title') or '' %}
+{% set course_value = f.get('course_code') or '' %}
+{% set prof_value = f.get('prof_name') or '' %}
+{% set desc_value = f.get('description') or '' %}
+{% set type_value = f.get('resource_type') or '' %}
+{% set max_mb = config.MAX_FILE_SIZE // (1024 * 1024) %}
+
 {% if editing %}
-  <a href="{{ url_for('post.post_detail', post_id=post.id) }}">Cancel</a>
+  <a class="back-link" href="{{ url_for('post.post_detail', post_id=post.id) }}">‹ Back to post</a>
 {% else %}
-  <a href="{{ url_for('post.home') }}">Back</a>
+  <a class="back-link" href="{{ url_for('post.home') }}">‹ Back to feed</a>
 {% endif %}
+
+<header class="form-header">
+  <h1>{{ 'Edit Post' if editing else 'Create Post' }}</h1>
+  <p>
+    {% if editing %}
+      Update this post's details. Fields marked (optional) can be left empty.
+    {% else %}
+      Share your notes with other students. Fields marked (optional) can be left empty.
+    {% endif %}
+  </p>
+</header>
+
+{# Duplicate file (REQ.4.2): link to the post that already has it #}
+{% if duplicate_id %}
+  <p class="form-notice">
+    The same file is already posted for this course.
+    <a href="{{ url_for('post.post_detail', post_id=duplicate_id) }}">View the existing post ›</a>
+  </p>
+{% endif %}
+
+<div class="post-layout">
+  <form class="post-panel post-form" method="post"
+        {% if not editing %}enctype="multipart/form-data"{% endif %}>
+
+    <div class="form-field">
+      <label for="title">Title</label>
+      <input class="form-input" id="title" name="title" value="{{ title_value }}"
+             maxlength="100" required data-count="title-count"
+             placeholder="e.g., CCOM4027 Database class notes October 5th">
+      <span class="field-hint field-count" id="title-count">{{ title_value|length }}/100</span>
+    </div>
+
+    <div class="form-row">
+      <div class="form-field">
+        <label for="resource_type">Resource type</label>
+        <select class="form-input" id="resource_type" name="resource_type" required>
+          {% if not type_value %}<option value="" disabled selected>Choose a type</option>{% endif %}
+          {% for value, label in type_options %}
+            <option value="{{ value }}" {% if value == type_value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="course_code">Course ID</label>
+        <input class="form-input uppercase" id="course_code" name="course_code" value="{{ course_value }}"
+               maxlength="8" pattern="[A-Za-z]{4}[0-9]{4}" required placeholder="CCOM4027"
+               title="4 letters followed by 4 numbers, for example CCOM4017">
+        <span class="field-hint">4 letters followed by 4 numbers (e.g., CCOM4017)</span>
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label for="prof_name">Professor</label>
+      <input class="form-input" id="prof_name" name="prof_name" value="{{ prof_value }}"
+             maxlength="25" required data-count="prof-count" placeholder="e.g., Prof. Rivera">
+      <span class="field-hint field-count" id="prof-count">{{ prof_value|length }}/25</span>
+    </div>
+
+    <div class="form-field">
+      <label for="description">Description <span class="optional">(optional)</span></label>
+      <textarea class="form-input" id="description" name="description" maxlength="3000"
+                data-count="desc-count"
+                placeholder="What does this resource cover?">{{ desc_value }}</textarea>
+      <span class="field-hint field-count" id="desc-count">{{ desc_value|length }}/3000</span>
+    </div>
+
+    {% if editing %}
+      {# The edit route only changes the details, so the file is shown but can't be replaced #}
+      <div class="form-field">
+        <span class="field-label">File</span>
+        <div class="file-current">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+          <span>{{ post.file_format|upper }} · {{ post.file_size|filesizeformat }}</span>
+        </div>
+        <span class="field-hint">The file can't be changed when editing a post.</span>
+      </div>
+    {% else %}
+      <div class="form-field">
+        <span class="field-label" id="file-label">File</span>
+        <div class="dropzone">
+          <input type="file" id="file" name="file" required aria-labelledby="file-label"
+                 accept=".pdf,.docx,.png,.jpg,.jpeg,.txt">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13v8"/><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="m8 17 4-4 4 4"/></svg>
+          <span class="dropzone-text" id="file-name">Click to choose a file, or drag it here</span>
+          <span class="field-hint">PDF, DOCX, PNG, JPG or TXT · up to {{ max_mb }} MB</span>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="form-actions">
+      {% if editing %}
+        <a class="outline-btn" href="{{ url_for('post.post_detail', post_id=post.id) }}">Cancel</a>
+        <button type="submit" class="btn-primary btn-small">Save changes</button>
+      {% else %}
+        <a class="outline-btn" href="{{ url_for('post.home') }}">Cancel</a>
+        <button type="submit" class="btn-primary btn-small">Publish</button>
+      {% endif %}
+    </div>
+  </form>
+
+  <aside class="post-side">
+    <section class="post-panel side-card guidelines">
+      {% if editing %}
+        <h2>Editing guidelines</h2>
+        <ul>
+          <li>The post's author and moderators can edit it.</li>
+          <li>You can change the title, type, course, professor and description. The file stays the same.</li>
+          <li>Moving the post to a course that already has this same file is blocked.</li>
+          <li>The post will show a "Last updated" date after you save.</li>
+        </ul>
+      {% else %}
+        <h2>Upload guidelines</h2>
+        <ul>
+          <li>Accepted files: PDF, DOCX, PNG, JPG, TXT. The file's contents must match its extension.</li>
+          <li>Maximum size: {{ max_mb }} MB.</li>
+          <li>Images and PDFs can be previewed on the post page. Other files can be downloaded.</li>
+          <li>Include the course code and date in the title.</li>
+          <li>Identical files already posted for the same course are blocked, and you'll get a link to the existing post.</li>
+          <li>You can edit your post after publishing.</li>
+        </ul>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+
+<script>
+  // Live character counters: "12/100" under each field that has data-count
+  document.querySelectorAll("[data-count]").forEach(function (field) {
+    var counter = document.getElementById(field.dataset.count);
+    field.addEventListener("input", function () {
+      counter.textContent = field.value.length + "/" + field.maxLength;
+    });
+  });
+
+  // Show the chosen file's name in the drop zone
+  var fileInput = document.getElementById("file");
+  if (fileInput) {
+    fileInput.addEventListener("change", function () {
+      var name = fileInput.files.length ? fileInput.files[0].name : "Click to choose a file, or drag it here";
+      document.getElementById("file-name").textContent = name;
+    });
+  }
+</script>
+{% endblock %}

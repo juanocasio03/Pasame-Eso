@@ -1,0 +1,721 @@
+/* Post page and post form styles.
+   Loaded by templates/post_detail.html and templates/post_form.html.
+   Colors come from the variables in style.css (System Design palette, Section 4). */
+
+.page.page-post { max-width: 1242px; }   /* main column + sidebar, like the View Post mockup */
+
+.muted { color: var(--plata); }
+.small { font-size: 12.5px; line-height: 18px; }
+
+.back-link {
+  display: inline-block;
+  margin: 28px 0 20px;
+  font-size: 14px;
+  color: var(--plata);
+  text-decoration: none;
+}
+
+.back-link:hover { color: var(--porcelana); }
+
+/* ---------- Layout: main column | 320px sidebar ---------- */
+.post-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+}
+
+.post-main,
+.post-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.post-panel {
+  padding: 22px;
+  border: 1.5px solid var(--plata);
+  border-radius: 12px;
+  background: var(--grafito);
+}
+
+/* ---------- Post header: pills and action buttons ---------- */
+.post-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  padding: 3px 11px;
+  border-radius: 9999px;
+  background: var(--gallito);
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.post-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.outline-btn {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--plata);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--porcelana);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  list-style: none;
+}
+
+.outline-btn::-webkit-details-marker { display: none; }
+.outline-btn:hover { background: rgba(253, 255, 252, 0.08); }
+
+.outline-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.outline-btn.danger { border-color: var(--gallito); }
+.outline-btn.danger:hover { background: rgba(231, 0, 51, 0.15); }
+
+.outline-btn:focus-visible,
+.back-link:focus-visible,
+.comment-link:focus-visible {
+  outline: 2px solid var(--porcelana);
+  outline-offset: 2px;
+}
+
+/* Small forms that open under a button (Report, Delete/Remove) */
+.popover { position: relative; }
+.popover[open] > summary { background: rgba(253, 255, 252, 0.08); }
+
+.popover-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1.5px solid var(--plata);
+  border-radius: 8px;
+  background: var(--grafito);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.popover-panel label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.popover-panel select,
+.popover-panel textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--plata);
+  border-radius: 6px;
+  background: var(--porcelana);
+  color: var(--grafito);
+  font: inherit;
+  font-size: 13px;
+}
+
+.popover-panel textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.popover-panel select:focus,
+.popover-panel textarea:focus {
+  outline: none;
+  border-color: var(--gallito);
+  box-shadow: 0 0 0 1px var(--gallito);
+}
+
+.panel-text,
+.panel-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.panel-note { font-size: 12px; color: var(--plata); }
+.popover-panel .btn-small { align-self: flex-end; }
+
+.optional {
+  font-weight: 400;
+  color: var(--plata);
+}
+
+/* ---------- Title and byline ---------- */
+.post-heading {
+  margin: 18px 0 16px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.post-byline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.byline-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--plata);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--plata);
+}
+
+.byline-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stars { display: inline-flex; gap: 1px; }
+.stars .star { font-size: 18px; line-height: 1; }
+.stars-lg .star { font-size: 22px; }
+
+.comment-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  text-decoration: none;
+}
+
+.comment-link:hover { text-decoration: underline; }
+
+.comment-link svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* ---------- File preview ---------- */
+.post-preview {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.post-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 560px;
+  object-fit: contain;
+}
+
+.post-preview iframe {
+  width: 100%;
+  height: 640px;
+  border: none;
+  background: var(--porcelana);
+}
+
+.preview-message {
+  margin: 0;
+  padding: 56px 24px;
+  font-size: 14px;
+  color: var(--plata);
+  text-align: center;
+}
+
+.preview-message a { color: var(--porcelana); font-weight: 600; }
+
+/* ---------- Description ---------- */
+.post-description h2 {
+  margin: 22px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.post-description p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--plata);
+  white-space: pre-line;                  /* keep the line breaks the author typed */
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Discussion ---------- */
+.discussion-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.discussion-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.discussion-head h2 .muted {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.comment-form textarea {
+  min-height: 104px;
+  padding: 14px 16px;
+  border: 1px solid var(--plata);
+  border-radius: 8px;
+  background: var(--porcelana);
+  color: var(--grafito);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+
+.comment-form textarea::placeholder { color: var(--placeholder); }
+
+.comment-form textarea:focus {
+  outline: none;
+  border-color: var(--gallito);
+  box-shadow: 0 0 0 1px var(--gallito);
+}
+
+.comment-form .btn-small {
+  align-self: flex-end;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.login-prompt {
+  margin: 0;
+  padding: 16px;
+  border: 1.5px dashed var(--plata);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--plata);
+  text-align: center;
+}
+
+.login-prompt a { color: var(--porcelana); font-weight: 600; }
+
+.comment-list {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.comment-content { min-width: 0; }
+
+.comment-meta {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.comment-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.comment-empty {
+  padding: 16px 0 0;
+  border-top: 1px solid var(--divider);
+  font-size: 14px;
+  color: var(--plata);
+}
+
+/* ---------- Sidebar cards ---------- */
+.side-card h2 {
+  margin: 0 0 18px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.about-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  row-gap: 16px;
+  column-gap: 16px;
+  font-size: 12.5px;
+}
+
+.about-list dt { color: var(--plata); }
+
+.about-list dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.about-list .check-ok::before { content: "✓ "; }
+.about-list .check-bad { color: var(--gallito); font-weight: 600; }
+
+.rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.rating-big {
+  font-size: 38px;
+  line-height: 44px;
+  font-weight: 800;
+}
+
+.rating-count { display: block; margin-top: 2px; }
+
+.your-rating h3 {
+  margin: 18px 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.your-rating p { margin: 8px 0 0; }
+.your-rating a { color: var(--porcelana); font-weight: 600; }
+
+/* Star picker: ten half-star labels. They are written 5.0 → 0.5 in the HTML,
+   and row-reverse shows them 0.5 → 5.0, so "label:hover ~ label" lights up
+   every half star to the left of the one under the mouse. */
+.star-input {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: inline-flex;
+  flex-direction: row-reverse;
+}
+
+.star-input label {
+  width: 15px;                            /* half of a 30px star */
+  height: 30px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.star-input label.half-right { margin-right: 4px; }   /* gap between whole stars */
+
+.star-input svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: var(--plata);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.star-input label.half-right svg { margin-left: -15px; }   /* show only the right half */
+
+.star-input label:hover svg,
+.star-input label:hover ~ label svg,
+.star-input input:checked + label svg,
+.star-input input:checked + label ~ label svg {
+  fill: var(--gallito);
+  stroke: var(--gallito);
+}
+
+.star-input input:focus-visible + label {
+  outline: 2px solid var(--porcelana);
+  outline-offset: 1px;
+}
+
+/* ---------- Post form (create and edit) ---------- */
+.form-header h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.form-header p {
+  margin: 8px 0 24px;
+  font-size: 14px;
+  color: var(--plata);
+}
+
+.post-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-field label,
+.field-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.form-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--plata);
+  border-radius: 8px;
+  background: var(--porcelana);
+  color: var(--grafito);
+  font: inherit;
+  font-size: 14px;
+}
+
+.form-input::placeholder { color: var(--placeholder); }
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--gallito);
+  box-shadow: 0 0 0 1px var(--gallito);
+}
+
+textarea.form-input {
+  height: auto;
+  min-height: 120px;
+  padding: 12px 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+
+select.form-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23363636' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  cursor: pointer;
+}
+
+.form-input.uppercase { text-transform: uppercase; }
+.form-input.uppercase::placeholder { text-transform: none; }
+
+.field-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--plata);
+}
+
+.field-count { align-self: flex-end; margin-top: -2px; }
+
+/* File picker: the real <input type="file"> covers the box (invisible),
+   so clicking or dropping a file anywhere on it works */
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 16px;
+  border: 1.5px dashed var(--plata);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.dropzone:hover,
+.dropzone:focus-within {
+  border-color: var(--gallito);
+  background: rgba(253, 255, 252, 0.04);
+}
+
+.dropzone input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dropzone svg,
+.file-current svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--plata);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dropzone-text {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.file-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--plata);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.file-current svg { width: 22px; height: 22px; }
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.form-actions .outline-btn,
+.form-actions .btn-small {
+  height: 40px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/* Guidelines card: check-mark list */
+.guidelines ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guidelines li {
+  position: relative;
+  padding-left: 24px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.guidelines li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 9px;
+  height: 5px;
+  border-left: 1.75px solid var(--plata);
+  border-bottom: 1.75px solid var(--plata);
+  transform: rotate(-45deg);
+}
+
+/* ---------- Narrower windows: the sidebar moves under the main column ---------- */
+@media (max-width: 1000px) {
+  .post-layout { grid-template-columns: 1fr; }
+  .post-head { flex-direction: column; }
+  .post-actions { flex-wrap: wrap; }
+  .popover-panel { left: 0; right: auto; }
+  .form-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- Rating with a comment, commenters' ratings, form notices ---------- */
+.comment-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.comment-form-footer .btn-small { align-self: auto; }
+
+.comment-rating-input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.comment-rating-input .star-input label { width: 11px; height: 22px; }
+.comment-rating-input .star-input svg { width: 22px; height: 22px; }
+.comment-rating-input .star-input label.half-right svg { margin-left: -11px; }
+
+.comment-stars { margin-left: 6px; }
+.comment-stars .star { font-size: 13px; }
+
+.form-notice {
+  margin: -8px 0 24px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gallito);
+  border-radius: 4px;
+  background: rgba(253, 255, 252, 0.08);
+  font-size: 14px;
+}
+
+.form-notice a { font-weight: 600; }

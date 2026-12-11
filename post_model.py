@@ -1,6 +1,7 @@
 import hashlib
 import re
 import sqlite3
+import zipfile
 from pathlib import Path
 
 #Regular expression to match course codes (4 capital letters and 4 digits)
@@ -14,6 +15,48 @@ ALLOWED_RESOURCE_TYPES = {
     "practice_exercises",
     }
 ALLOWED_STARS = {0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0}
+
+#Approved file types (FEAT-04, NFR-SEC-06): detected type -> file extensions allowed for it
+ALLOWED_FILE_TYPES = {
+    "pdf":  {"pdf"},
+    "png":  {"png"},
+    "jpg":  {"jpg", "jpeg"},
+    "docx": {"docx"},
+    "txt":  {"txt"},
+    }
+
+def detect_file_type(file_path: str | Path) -> str | None:
+    #Identify the file by its first bytes (its "magic number"), not by its name.
+    #Returns "pdf", "png", "jpg", "docx" or "txt", or None if it's none of them.
+    path_obj = Path(file_path)
+    with open(path_obj, "rb") as file_obj:
+        head = file_obj.read(8)
+
+    if head.startswith(b"%PDF-"):
+        return "pdf"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if head.startswith(b"PK\x03\x04"):
+        #.docx files are zip archives that contain word/document.xml
+        try:
+            with zipfile.ZipFile(path_obj) as archive:
+                if "word/document.xml" in archive.namelist():
+                    return "docx"
+        except zipfile.BadZipFile:
+            return None
+        return None
+
+    #Plain text: valid UTF-8 with no NUL bytes (binary files almost always have them)
+    data = path_obj.read_bytes()
+    if b"\x00" in data:
+        return None
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return "txt"
 
 def compute_file_sha256(file_path: str | Path, chunk_size: int = 65536) -> str:
     #Compute sha-256 hex digest by reading file in chunks
@@ -99,6 +142,14 @@ class PostModel:
             return False, "A post with this same file already exists for this course."
 
 
+    def find_duplicate(self, course_code: str, file_path: str | Path) -> int | None:
+        #Id of a post in the same course with an identical file (same SHA-256), or None
+        row = self.conn.execute(
+            'SELECT id FROM "post" WHERE course_code = ? AND file_hash = ?',
+            (course_code.strip().upper(), compute_file_sha256(file_path)),
+            ).fetchone()
+        return row["id"] if row else None
+
     def _clean_fields(self, title, resource_type, course_code, prof_name, description):
         #Same rules as create_post, returns (error, cleaned_values)
         clean = {
@@ -120,11 +171,14 @@ class PostModel:
             return "Description must be less than 3000 characters.", None
         return None, clean
 
-    def update_post(self, post_id, actor_role, title, resource_type,
+    def update_post(self, post_id, actor_id, actor_role, title, resource_type,
                     course_code, prof_name, description) -> tuple[bool, str]:
-        #Moderators can edit a post's details (not the file)
-        if actor_role != "moderator":
-            return False, "Only moderators can edit posts."
+        #The post's author or a moderator can edit its details (not the file)
+        row = self.conn.execute('SELECT user_id FROM "post" WHERE id = ?', (post_id,)).fetchone()
+        if not row:
+            return False, "Post not found."
+        if row["user_id"] != actor_id and actor_role != "moderator":
+            return False, "Only the author or a moderator can edit this post."
 
         error, clean = self._clean_fields(title, resource_type, course_code, prof_name, description)
         if error:
@@ -358,6 +412,14 @@ class PostModel:
         self.conn.commit()
         return True, "Rating saved."
 
+    def get_user_rating(self, user_id: int, post_id: int) -> float | None:
+        #The rating this user gave this post, or None if they haven't rated it
+        row = self.conn.execute(
+            'SELECT stars FROM "rating" WHERE user_id = ? AND post_id = ?',
+            (user_id, post_id),
+            ).fetchone()
+        return row["stars"] if row else None
+
     def add_comment(self, user_id: int, post_id: int, body: str) -> tuple[bool, str | int]:
         #Add comment to posts
         clean_body = body.strip()
@@ -382,9 +444,10 @@ class PostModel:
         #Gets comments for a post in chronological order
         rows = self.conn.execute(
             """
-            SELECT c.*, u.username
+            SELECT c.*, u.username, r.stars AS user_stars
             FROM "comment" c
             JOIN "user" u ON u.id = c.user_id
+            LEFT JOIN "rating" r ON r.user_id = c.user_id AND r.post_id = c.post_id
             WHERE c.post_id = ?
             ORDER BY c.create_date ASC, c.id ASC
             """,
@@ -440,7 +503,3 @@ class PostModel:
             'SELECT DISTINCT prof_name FROM "post" ORDER BY prof_name'
             ).fetchall()
         return [p["prof_name"] for p in rows]
-         
-        
-
-

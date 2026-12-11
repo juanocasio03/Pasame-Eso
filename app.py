@@ -19,7 +19,8 @@ app.permanent_session_lifetime = timedelta(minutes=30) # NFR-SEC-05
 
 DATA_DIR = os.environ.get("DATA_DIR", app.root_path)
 app.config["UPLOAD_FOLDER"] = os.path.join(DATA_DIR, "uploads")
-app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024   # 20 MB upload limit
+app.config["MAX_FILE_SIZE"] = 25 * 1024 * 1024        # 25 MB per file (NFR-PERF-04)
+app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024   # whole request: the file plus the form fields
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
 DATABASE = os.path.join(DATA_DIR, "pasameeso.db")
@@ -38,6 +39,13 @@ def localtime(value):
     #"2026-12-08 23:15:00" (UTC) -> "12/08/2026 07:15 PM" (Puerto Rico)
     dt = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
     return dt.astimezone(ZoneInfo("America/Puerto_Rico")).strftime("%m/%d/%Y %I:%M %p")
+
+# Request bigger than MAX_CONTENT_LENGTH: show a clear message instead of a raw 413 page (NFR-USE-03)
+@app.errorhandler(413)
+def file_too_large(error):
+    max_mb = app.config["MAX_FILE_SIZE"] // (1024 * 1024)
+    flash(f"File exceeds {max_mb} MB limit. Upload a smaller file.")
+    return redirect(request.url)
 
 # cleans up database connection after request is done
 @app.teardown_appcontext
