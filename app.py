@@ -1,4 +1,5 @@
 import os
+import math
 import sqlite3
 import hashlib
 import bcrypt
@@ -82,6 +83,10 @@ def register():
         flash(error)
     return render_template("register.html")
 
+#Account lockout (NFR-SEC-03): 5 failed logins in a row lock the account for 15 minutes
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 15
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -94,9 +99,29 @@ def login():
             (user_identifier.lower(), user_identifier)
         ).fetchone()
 
+        db = get_db()
+        now = datetime.now(timezone.utc)
+
+        #Locked accounts can't log in until the lock expires, even with the right password (NFR-SEC-03)
+        if user is not None and user["lock_until"]:
+            lock_until = datetime.strptime(user["lock_until"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            if lock_until > now:
+                minutes_left = math.ceil((lock_until - now).total_seconds() / 60)
+                flash(f"This account is locked after {MAX_FAILED_LOGINS} failed attempts. "
+                      f"Try again in {minutes_left} minute{'s' if minutes_left != 1 else ''}, "
+                      "or reset your password.")
+                return render_template("login.html")
+
         if (
             user is not None and (user["is_active"] == 1)
             and bcrypt.checkpw(password.encode(), user["password_hash"].encode())):
+
+            #Correct password: clear any failed attempts
+            db.execute(
+                'UPDATE "user" SET failed_log_attempts = 0, lock_until = NULL WHERE id = ?',
+                (user["id"],),
+            )
+            db.commit()
 
             session.clear()
             session.permanent = True
@@ -104,6 +129,31 @@ def login():
             session["username"] = user["username"]
             session["role"] = user["role"]
             return redirect(url_for("post.home"))   #only when the password is correct
+
+        if user is not None:
+            #Wrong password for an existing account: count it, and lock on the 5th in a row
+            attempts = user["failed_log_attempts"] + 1
+            if attempts >= MAX_FAILED_LOGINS:
+                lock_until = (now + timedelta(minutes=LOCK_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+                db.execute(
+                    'UPDATE "user" SET failed_log_attempts = 0, lock_until = ? WHERE id = ?',
+                    (lock_until, user["id"]),
+                )
+                db.commit()
+                flash(f"Too many failed attempts. This account is locked for {LOCK_MINUTES} minutes. "
+                      "Reset your password to unlock it sooner.")
+                return render_template("login.html")
+
+            db.execute(
+                'UPDATE "user" SET failed_log_attempts = ? WHERE id = ?',
+                (attempts, user["id"]),
+            )
+            db.commit()
+            remaining = MAX_FAILED_LOGINS - attempts
+            if remaining <= 2:
+                flash(f"The email/username or password is incorrect. "
+                      f"{remaining} attempt{'s' if remaining != 1 else ''} left before the account is locked.")
+                return render_template("login.html")
 
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
@@ -181,7 +231,7 @@ def reset_password(token):
     if error:
         flash(error, "error")
         return redirect(url_for("password_recovery"))
-
+    ##The user is valid and the link is not expired, so show the form to set a new password
     if request.method == "POST":
         password = request.form["password"]
         confirm = request.form["confirm_password"]
