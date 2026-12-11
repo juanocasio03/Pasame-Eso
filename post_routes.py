@@ -1,5 +1,6 @@
 import os
 import math
+import uuid
 
 from pathlib import Path
 from flask import (
@@ -112,7 +113,7 @@ def create_post():
         #Save uploaded file locally
         upload_dir = Path(current_app.config["UPLOAD_FOLDER"])
         safe_name = secure_filename(uploaded.filename)
-        dest_path = upload_dir / f"{session['user_id']}{safe_name}"
+        dest_path = upload_dir / f"{uuid.uuid4().hex}_{safe_name}"
         uploaded.save(dest_path)
 
         file_size = os.path.getsize(dest_path)
