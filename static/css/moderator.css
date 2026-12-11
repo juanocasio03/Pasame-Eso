@@ -67,7 +67,7 @@
   color: var(--plata);
 }
 
-.segmented {                             /* buttons joined together, like "Most reported | Most recent" */
+.segmented { /* buttons joined together, like "Most reported | Most recent" */
   display: flex;
   border: 1.5px solid var(--plata);
   border-radius: 6px;
@@ -114,7 +114,7 @@
 
 .mod-row-main { padding: 12px 20px; }
 
-.mod-post { min-width: 0; }              /* lets long titles wrap instead of widening the column */
+.mod-post { min-width: 0; } /* lets long titles wrap instead of widening the column */
 
 .mod-post-title {
   display: block;
@@ -171,7 +171,7 @@
 .mod-actions,
 .mod-report-actions {
   display: flex;
-  justify-content: flex-end;             /* line up with the right edge of the row */
+  justify-content: flex-end; /* line up with the right edge of the row */
   gap: 8px;
 }
 
@@ -189,7 +189,7 @@
   background: transparent;
   color: var(--porcelana);
   cursor: pointer;
-  list-style: none;                      /* when used as a <summary> */
+  list-style: none; /* when used as a <summary> */
 }
 
 .icon-btn::-webkit-details-marker { display: none; }

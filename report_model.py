@@ -6,7 +6,6 @@ ALLOWED_STATUSES = {"pending", "viewed", "resolved"}
 
 class ReportModel:
     #Logic for the 'report' table
-
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
 
