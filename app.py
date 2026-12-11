@@ -83,14 +83,15 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        user_identifier = request.form["user_identifier"].strip().lower()
+        user_identifier = request.form["user_identifier"].strip()
         password = request.form["password"]
 
+        #Emails are stored in lowercase; usernames are stored exactly as typed
         user = get_db().execute(
             'SELECT * FROM "user" WHERE email = ? OR username = ?',
             (user_identifier.lower(), user_identifier)
         ).fetchone()
-        
+
         if (
             user is not None and (user["is_active"] == 1)
             and bcrypt.checkpw(password.encode(), user["password_hash"].encode())):
@@ -99,16 +100,11 @@ def login():
             session.permanent = True
             session["user_id"] = user["id"]
             session["username"] = user["username"]
-            session["role"] = user["role"] #NEW
-        return redirect(url_for("post.home"))
+            session["role"] = user["role"]
+            return redirect(url_for("post.home"))   #only when the password is correct
 
         flash("The email/username or password is incorrect.")
     return render_template("login.html")
-
-# @app.route("/home", methods=["GET"])
-# def index():
-#     return render_template("home.html") DELETE?
-
 
 @app.route("/logout", methods=["POST"])
 def logout():

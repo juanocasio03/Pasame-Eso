@@ -230,3 +230,6 @@ local_tests/*
 
 # MacOs
 .DS_Store
+
+#test data
+seed_test_data.py
