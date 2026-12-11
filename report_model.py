@@ -27,6 +27,9 @@ class ReportModel:
             return False, "Invalid report reason."
         if len(clean_desc) > 300:
             return False, "Report description must be less than 300 characters."
+        if clean_reason == "other" and not clean_desc:
+            #REQ.5.1: the description is required when the reason is "Other"
+            return False, "Please describe the problem when you choose \"Other\" as the reason."
 
         #Verify that target post exists before reporting
         post_exists = self.conn.execute(

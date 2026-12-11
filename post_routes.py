@@ -16,7 +16,7 @@ from flask import (
     url_for,
     )
 from werkzeug.utils import secure_filename
-from post_model import PostModel
+from post_model import PostModel, ALLOWED_FILE_TYPES, ALLOWED_STARS, detect_file_type
 from notifications import notify_post_removed
 
 MAX_REASON_LENGTH = 500
@@ -117,10 +117,31 @@ def create_post():
         uploaded.save(dest_path)
 
         file_size = os.path.getsize(dest_path)
-        file_format = Path(safe_name).suffix.lstrip(".").lower() or "bin"
+        extension = Path(safe_name).suffix.lstrip(".").lower()
+        model = _post_model()
+
+        #Size limit (NFR-PERF-04, NFR-USE-03)
+        max_mb = current_app.config["MAX_FILE_SIZE"] // (1024 * 1024)
+        if file_size > current_app.config["MAX_FILE_SIZE"]:
+            dest_path.unlink()
+            flash(f"File exceeds {max_mb} MB limit. Upload a smaller file.")
+            return render_template("post_form.html"), 400
+
+        #File type by content, not only by name (NFR-SEC-06, REQ.4.2)
+        file_format = detect_file_type(dest_path)
+        if file_format is None or extension not in ALLOWED_FILE_TYPES[file_format]:
+            dest_path.unlink()
+            flash("This file type isn't allowed, or its contents don't match its extension. "
+                  "Upload a PDF, DOCX, PNG, JPG or TXT file.")
+            return render_template("post_form.html"), 400
+
+        #Same file already posted for this course: link to it (REQ.4.2)
+        duplicate_id = model.find_duplicate(request.form.get("course_code", ""), dest_path)
+        if duplicate_id:
+            dest_path.unlink()
+            return render_template("post_form.html", duplicate_id = duplicate_id), 400
 
         #Compute SHA-256 hash and save post in SQLite
-        model = _post_model()
         ok, result = model.create_post(
             user_id = int(session["user_id"]),
             title = request.form.get("title", ""),
@@ -154,11 +175,18 @@ def post_detail(post_id: int):
 
     comments = model.get_comments(post_id)
     integrity = model.verify_post_file(post_id)
+
+    #The logged-in user's own rating, so the page can show it (UI-06)
+    user_rating = None
+    if "user_id" in session:
+        user_rating = model.get_user_rating(int(session["user_id"]), post_id)
+
     return render_template(
         "post_detail.html",
         post = post,
         comments = comments,
         integrity = integrity,
+        user_rating = user_rating,
         )
 
 @post_bp.route("/posts/<int:post_id>/download", methods=["GET"])
@@ -204,13 +232,36 @@ def add_comment(post_id: int):
     if guard:
         return guard
 
-    ok, result = _post_model().add_comment(
-        user_id = int(session["user_id"]),
+    model = _post_model()
+    user_id = int(session["user_id"])
+
+    #Optional rating sent with the comment (FEAT-07, UI-07); check it before saving anything
+    stars_text = request.form.get("stars", "").strip()
+    stars = None
+    if stars_text:
+        try:
+            stars = float(stars_text)
+        except ValueError:
+            stars = -1
+        if stars not in ALLOWED_STARS:
+            flash("Rating must be between 0.5 and 5.0 in 0.5 increments.")
+            return redirect(url_for("post.post_detail", post_id = post_id))
+
+    ok, result = model.add_comment(
+        user_id = user_id,
         post_id = post_id,
         body = request.form.get("body", ""),
         )
-    flash("Comment added." if ok else str(result))
-    return redirect(url_for("post.post_detail", post_id = post_id))
+    if not ok:
+        flash(str(result))
+        return redirect(url_for("post.post_detail", post_id = post_id))
+
+    if stars is not None:
+        model.set_rating(user_id = user_id, post_id = post_id, stars = stars)
+        flash("Comment and rating added.")
+    else:
+        flash("Comment added.")
+    return redirect(url_for("post.post_detail", post_id = post_id, _anchor = "discussion"))
 
 def moderator_remove_post(post_id: int, reason: str) -> tuple[bool, str]:
     #Delete someone else's post as a moderator and email the author the reason
@@ -281,11 +332,10 @@ def view_file(post_id: int):
 
     return send_file(post["file_path"])
 
-#route to edit post details, only accessible by moderators
+#route to edit post details: the post's author or a moderator (FEAT-04, SRS 2.2)
 @post_bp.route("/posts/<int:post_id>/edit", methods=["GET", "POST"])
 def edit_post(post_id: int):
-    #Only moderators can edit post details
-    guard = _require_moderator()
+    guard = _require_login()
     if guard:
         return guard
 
@@ -294,9 +344,15 @@ def edit_post(post_id: int):
     if not post:
         abort(404)
 
+    #Anyone else gets "403 Forbidden"
+    is_owner = post["user_id"] == session["user_id"]
+    if not is_owner and session.get("role") != "moderator":
+        abort(403)
+
     if request.method == "POST":
         ok, msg = model.update_post(
             post_id = post_id,
+            actor_id = int(session["user_id"]),
             actor_role = session.get("role", ""),
             title = request.form.get("title", ""),
             resource_type = request.form.get("resource_type", ""),

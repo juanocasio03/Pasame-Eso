@@ -572,3 +572,26 @@ a { color: inherit; }
 .pagination .ellipsis {
   color: var(--plata);
 }
+/* ---------- Flash messages (base.html) ---------- */
+.flash {
+  margin: 24px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--gallito);
+  border-radius: 4px;
+  background: rgba(253, 255, 252, 0.08);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Hidden on screen but still read by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

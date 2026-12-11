@@ -3,12 +3,32 @@
 {% block title %}{{ post.title }}{% endblock %}
 {% block page_class %}page-post{% endblock %}
 
+{# Styles for the post page and the post form #}
 {% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/post.css') }}">
 {% endblock %}
 
 {% block content %}
-{# Display labels for values stored in the database #}
+{# Star picker: ten half stars, 0.5 to 5. They are written 5 -> 0.5 and the CSS shows them left to right.
+   prefix keeps the ids unique, checked marks a saved rating, autosubmit sends the form on click. #}
+{% macro star_picker(prefix, checked=None, autosubmit=False) %}
+  <fieldset class="star-input">
+    <legend class="sr-only">Rating</legend>
+    {% for tenths in range(50, 0, -5) %}
+      {% set value = tenths / 10 %}
+      <input type="radio" class="sr-only" id="{{ prefix }}-{{ tenths }}" name="stars" value="{{ value }}"
+             {% if checked == value %}checked{% endif %}
+             {% if autosubmit %}onchange="this.form.submit()"{% endif %}>
+      <label for="{{ prefix }}-{{ tenths }}" class="{{ 'half-left' if tenths % 10 else 'half-right' }}"
+             title="{{ value }} stars">
+        <span class="sr-only">{{ value }} stars</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z"/></svg>
+      </label>
+    {% endfor %}
+  </fieldset>
+{% endmacro %}
+
+{# Display labels for the values stored in the database #}
 {% set type_labels = {
   'class_notes': 'Class Notes',
   'practice_exam': 'Practice Exam',
@@ -33,6 +53,7 @@
 {% set uploaded = (post.create_date|localtime).split(' ', 1) %}
 {% set is_owner = session.user_id == post.user_id %}
 {% set is_moderator = session.role == 'moderator' %}
+{% set comment_word = 'comment' if comments|length == 1 else 'comments' %}
 
 {# "Back to results" returns to the feed with its filters when you came from there #}
 {% set ref = request.referrer or '' %}
@@ -47,14 +68,14 @@
 <div class="post-layout">
   <div class="post-main">
 
-    {# ---------- Post card ---------- #}
-    <article class="post-panel post-card-main">
+    {# ---------- Post ---------- #}
+    <article class="post-panel">
       <div class="post-head">
-        <div class="post-detail-tags">
-          <span class="tag-pill">{{ post.course_code }}</span>
-          <span class="tag-pill">{{ post.prof_name }}</span>
-          <span class="tag-pill">{{ type_labels.get(post.resource_type, post.resource_type) }}</span>
-          <span class="tag-pill">{{ fmt|upper }}</span>
+        <div class="pill-row">
+          <span class="pill">{{ post.course_code }}</span>
+          <span class="pill">{{ post.prof_name }}</span>
+          <span class="pill">{{ type_labels.get(post.resource_type, post.resource_type) }}</span>
+          <span class="pill">{{ fmt|upper }}</span>
         </div>
 
         <div class="post-actions">
@@ -65,7 +86,9 @@
             </a>
           {% endif %}
 
-          {% if session.user_id %}
+          {# Report (REQ.5.1): logged-out visitors are sent to log in; authors don't report their own post #}
+          {% if is_owner %}
+          {% elif session.user_id %}
             <details class="popover">
               <summary class="outline-btn">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
@@ -78,9 +101,10 @@
                     <option value="{{ value }}">{{ label }}</option>
                   {% endfor %}
                 </select>
-                <label for="report-details">Details (optional)</label>
+                <label for="report-details">Details <span class="optional">(required if you choose Other)</span></label>
                 <textarea id="report-details" name="description" maxlength="300"
                           placeholder="Tell the moderators what's wrong"></textarea>
+                <p class="panel-note">You can report each post once.</p>
                 <button type="submit" class="btn-primary btn-small">Send report</button>
               </form>
             </details>
@@ -91,13 +115,15 @@
             </a>
           {% endif %}
 
-          {% if is_moderator %}
+          {# The author or a moderator can edit the post (edit_post in post_routes.py) #}
+          {% if is_owner or is_moderator %}
             <a class="outline-btn" href="{{ url_for('post.edit_post', post_id=post.id) }}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>
               Edit
             </a>
           {% endif %}
 
+          {# Authors delete their own posts; moderators remove others' posts with a reason #}
           {% if is_owner or is_moderator %}
             <details class="popover">
               <summary class="outline-btn danger">
@@ -106,12 +132,13 @@
               </summary>
               <form class="popover-panel" method="post" action="{{ url_for('post.delete_post', post_id=post.id) }}">
                 {% if is_owner %}
-                  <p>Delete this post, its file, ratings and comments? This can't be undone.</p>
+                  <p class="panel-text">Delete this post, its file, ratings and comments? This can't be undone.</p>
                   <button type="submit" class="btn-primary btn-small">Delete post</button>
                 {% else %}
                   <label for="remove-reason">Reason for removal</label>
                   <textarea id="remove-reason" name="reason" maxlength="500" required
                             placeholder="The author will receive this by email"></textarea>
+                  <p class="panel-note">Removes the post, its file, ratings and comments.</p>
                   <button type="submit" class="btn-primary btn-small">Remove post</button>
                 {% endif %}
               </form>
@@ -120,16 +147,16 @@
         </div>
       </div>
 
-      <h1 class="post-detail-title">{{ post.course_code }} - {{ post.title }}</h1>
+      <h1 class="post-heading">{{ post.course_code }} - {{ post.title }}</h1>
 
       <div class="post-byline">
-        <div class="post-author-line">
+        <div class="byline-author">
           <span class="avatar" aria-hidden="true">{{ post.author_username[:1]|upper }}</span>
           <strong>{{ post.author_username }}</strong>
           <span class="muted">• {{ uploaded[0] }}</span>
         </div>
 
-        <div class="post-stats">
+        <div class="byline-stats">
           <span class="stars" aria-label="Rated {{ '%.1f'|format(post.avg_rating) }} out of 5">
             {%- for i in range(1, 6) -%}
               {%- if post.avg_rating >= i -%}
@@ -141,15 +168,21 @@
               {%- endif -%}
             {%- endfor -%}
           </span>
-          <span>{{ '%.1f'|format(post.avg_rating) ~ ' (' ~ post.rating_count ~ ')' if post.rating_count else 'No ratings yet' }}</span>
-          <a class="comment-count" href="#discussion">
+          <span>
+            {%- if post.rating_count -%}
+              {{ '%.1f'|format(post.avg_rating) }} ({{ post.rating_count }})
+            {%- else -%}
+              No ratings yet
+            {%- endif -%}
+          </span>
+          <a class="comment-link" href="#discussion">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-            {{ comments|length }} comment{{ '' if comments|length == 1 else 's' }}
+            {{ comments|length }} {{ comment_word }}
           </a>
         </div>
       </div>
 
-      {# ---------- File preview ---------- #}
+      {# ---------- File preview: images and PDFs show inline ---------- #}
       <div class="post-preview">
         {% if not integrity.valid %}
           <p class="preview-message">
@@ -162,7 +195,7 @@
         {% else %}
           <p class="preview-message">
             No preview available for {{ fmt|upper }} files.
-            <a href="{{ url_for('post.download_file', post_id=post.id) }}">Download it</a> to view.
+            <a href="{{ url_for('post.download_file', post_id=post.id) }}">Download it</a> to view it.
           </p>
         {% endif %}
       </div>
@@ -175,18 +208,24 @@
       {% endif %}
     </article>
 
-    {# ---------- Discussion ---------- #}
+    {# ---------- Discussion (comments are plain text: Jinja escapes them) ---------- #}
     <section class="post-panel discussion" id="discussion">
       <div class="discussion-head">
-        <h2>Discussion</h2>
-        <span class="muted">{{ comments|length }} comment{{ '' if comments|length == 1 else 's' }}</span>
+        <h2>Discussion <span class="muted">{{ comments|length }} {{ comment_word }}</span></h2>
+        {% if comments|length > 1 %}<span class="muted small">Newest first</span>{% endif %}
       </div>
 
       {% if session.user_id %}
         <form class="comment-form" method="post" action="{{ url_for('post.add_comment', post_id=post.id) }}">
           <label for="comment-body" class="sr-only">Add a comment</label>
           <textarea id="comment-body" name="body" required placeholder="Add a comment... (plain text only)"></textarea>
-          <button type="submit" class="btn-primary btn-small">Publish</button>
+          <div class="comment-form-footer">
+            <div class="comment-rating-input">
+              <span>Add a rating <span class="optional">(optional{{ ', replaces your current rating' if user_rating else '' }})</span>:</span>
+              {{ star_picker('comment-rate') }}
+            </div>
+            <button type="submit" class="btn-primary btn-small">Publish</button>
+          </div>
         </form>
       {% else %}
         <p class="login-prompt">
@@ -199,16 +238,25 @@
           {% set posted = (c.create_date|localtime).split(' ', 1) %}
           <li class="comment">
             <span class="avatar" aria-hidden="true">{{ c.username[:1]|upper }}</span>
-            <div>
+            <div class="comment-content">
               <p class="comment-meta">
                 <strong>{{ c.username }}</strong>
                 <span class="muted">• {{ posted[0] }} {{ posted[1] }}</span>
+                {% if c.user_stars %}
+                  <span class="comment-stars" aria-label="Rated {{ c.user_stars }} out of 5">
+                    {%- for i in range(1, 6) -%}
+                      {%- if c.user_stars >= i -%}<span class="star full">★</span>
+                      {%- elif c.user_stars >= i - 0.5 -%}<span class="star half">★</span>
+                      {%- else -%}<span class="star empty">★</span>{%- endif -%}
+                    {%- endfor -%}
+                  </span>
+                {% endif %}
               </p>
               <p class="comment-body">{{ c.body }}</p>
             </div>
           </li>
         {% else %}
-          <li class="comment-empty">No comments yet.</li>
+          <li class="comment-empty">No comments yet. Be the first to comment.</li>
         {% endfor %}
       </ul>
     </section>
@@ -226,16 +274,16 @@
         <dt>Uploaded</dt>       <dd>{{ uploaded[0] }}</dd>
         <dt>Uploaded by</dt>    <dd>{{ post.author_username }}</dd>
         {% if post.update_date != post.create_date %}
-          <dt>Last updated</dt> <dd>{{ post.update_date|localtime }}</dd>
+          <dt>Last updated</dt> <dd>{{ (post.update_date|localtime).split(' ', 1)[0] }}</dd>
         {% endif %}
         <dt>File check</dt>
         <dd class="{{ 'check-ok' if integrity.valid else 'check-bad' }}">{{ check_labels.get(integrity.status, integrity.status) }}</dd>
       </dl>
     </section>
 
-    <section class="post-panel side-card rating-card">
+    <section class="post-panel side-card">
       <div class="rating-summary">
-        <strong class="rating-big">{{ '%.1f'|format(post.avg_rating) if post.rating_count else '–' }}</strong>
+        <strong class="rating-big {{ '' if post.rating_count else 'muted' }}">{{ '%.1f'|format(post.avg_rating) }}</strong>
         <div>
           <span class="stars stars-lg" aria-hidden="true">
             {%- for i in range(1, 6) -%}
@@ -248,7 +296,7 @@
               {%- endif -%}
             {%- endfor -%}
           </span>
-          <span class="muted">
+          <span class="muted small rating-count">
             {%- if post.rating_count -%}
               {{ post.rating_count }} rating{{ '' if post.rating_count == 1 else 's' }}
             {%- else -%}
@@ -262,23 +310,14 @@
         <h3>Your rating:</h3>
         {% if session.user_id %}
           <form method="post" action="{{ url_for('post.rate_post', post_id=post.id) }}">
-            <fieldset class="star-input">
-              <legend class="sr-only">Rate this post</legend>
-              {# Listed from 5 down to 0.5; the CSS shows them left to right as half stars #}
-              {% for tenths in range(50, 0, -5) %}
-                {% set value = tenths / 10 %}
-                <input type="radio" class="sr-only" id="rate-{{ tenths }}" name="stars" value="{{ value }}"
-                       onchange="this.form.submit()">
-                <label for="rate-{{ tenths }}" class="{{ 'half-left' if tenths % 10 else 'half-right' }}"
-                       title="{{ value }} stars">
-                  <span class="sr-only">{{ value }} stars</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95z"/></svg>
-                </label>
-              {% endfor %}
-            </fieldset>
+            {{ star_picker('rate', checked=user_rating, autosubmit=True) }}
             <noscript><button type="submit" class="btn-primary btn-small">Save rating</button></noscript>
           </form>
-          <p class="muted small">Click a star to rate. Rating again replaces your previous rating.</p>
+          {% if user_rating %}
+            <p class="muted small">You rated this {{ '%g'|format(user_rating) }} star{{ '' if user_rating == 1 else 's' }}. Click a star to change it.</p>
+          {% else %}
+            <p class="muted small">Not rated yet – click a star to rate (half stars allowed).</p>
+          {% endif %}
         {% else %}
           <p class="muted small"><a href="{{ url_for('login') }}">Log in</a> to rate this post.</p>
         {% endif %}
@@ -286,4 +325,13 @@
     </section>
   </aside>
 </div>
+<script>
+  // REQ.5.1: choosing "Other" makes the description required
+  var reportReason = document.getElementById("report-reason");
+  if (reportReason) {
+    reportReason.addEventListener("change", function () {
+      document.getElementById("report-details").required = reportReason.value === "other";
+    });
+  }
+</script>
 {% endblock %}
