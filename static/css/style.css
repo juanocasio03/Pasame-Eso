@@ -20,19 +20,6 @@ body {
 
 a { color: inherit; }
 
-/* ---------- Help link (top right) ---------- */
-.help-link {
-  position: absolute;
-  top: 32px;
-  right: 32px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--plata);
-  text-decoration: none;
-}
-
 /* ---------- Page layout: everything centered ---------- */
 .auth-page {
   min-height: 100vh;
