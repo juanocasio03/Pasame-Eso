@@ -1,11 +1,13 @@
-import os # NEW
+import os
 import sqlite3
+import hashlib
 import bcrypt
 
 from datetime import timedelta, datetime, timezone
 from flask import Flask, flash,  g, redirect, render_template, request, session, url_for
 from zoneinfo import ZoneInfo
-# from flask_bootstrap import Bootstrap4 DELETE?
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired   # comes with Flask
+from notifications import send_password_reset
 
 
 app = Flask(__name__)
@@ -110,6 +112,97 @@ def login():
 def logout():
     session.clear()
     return redirect(url_for("login"))  
+
+
+## ------------ROUTES FOR PASSWORD RECOVERY---------->
+
+#PASSWORD RECOVERY
+RESET_LINK_MINUTES = 10
+
+#Creates and checks the signed, time-limited tokens used in reset links
+reset_serializer = URLSafeTimedSerializer(app.secret_key, salt="password-reset")
+
+def _password_fingerprint(password_hash):
+    #Changes whenever the password changes, so each reset link only works once
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+def _mask_email(email):
+    #"juan.ocasio@upr.edu" -> "j*********@upr.edu"
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}{'*' * max(len(name) - 1, 1)}@{domain}"
+
+def _user_from_reset_token(token):
+    #Returns (user, None) for a valid link, or (None, error message)
+    try:
+        data = reset_serializer.loads(token, max_age=RESET_LINK_MINUTES * 60)
+    except SignatureExpired:
+        return None, "This reset link has expired. Request a new one below."
+    except BadSignature:
+        return None, "This reset link is not valid. Request a new one below."
+
+    user = get_db().execute(
+        'SELECT * FROM "user" WHERE id = ?', (data.get("uid"),)
+    ).fetchone()
+    if (user is None or user["is_active"] != 1
+            or data.get("pw") != _password_fingerprint(user["password_hash"])):
+        return None, "This reset link was already used. Request a new one below."
+    return user, None
+
+@app.route("/password-recovery", methods=["GET", "POST"])
+def password_recovery():
+    if request.method == "POST":
+        user_identifier = request.form["user_identifier"].strip()
+
+        #Same lookup as login: emails are lowercase, usernames are exact
+        user = get_db().execute(
+            'SELECT * FROM "user" WHERE email = ? OR username = ?',
+            (user_identifier.lower(), user_identifier)
+        ).fetchone()
+
+        if user is None or user["is_active"] != 1:
+            flash("We couldn't find an account with that email or username.", "error")
+        else:
+            token = reset_serializer.dumps(
+                {"uid": user["id"], "pw": _password_fingerprint(user["password_hash"])}
+            )
+            link = url_for("reset_password", token=token, _external=True)
+
+            if send_password_reset(user, link, RESET_LINK_MINUTES):
+                flash(f"We sent a reset link to {_mask_email(user['email'])}. "
+                      f"It expires in {RESET_LINK_MINUTES} minutes.", "success")
+                return redirect(url_for("password_recovery"))
+            flash("We couldn't send the email right now. Please try again later.", "error")
+
+    return render_template("password_recovery.html")
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    user, error = _user_from_reset_token(token)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("password_recovery"))
+
+    if request.method == "POST":
+        password = request.form["password"]
+        confirm = request.form["confirm_password"]
+
+        if not 8 <= len(password) <= 25:
+            flash("Password must be 8-25 characters.", "error")
+        elif password != confirm:
+            flash("The passwords don't match.", "error")
+        else:
+            new_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+            db = get_db()
+            db.execute(
+                'UPDATE "user" SET password_hash = ?, failed_log_attempts = 0, lock_until = NULL WHERE id = ?',
+                (new_hash, user["id"]),
+            )
+            db.commit()
+            session.clear()
+            flash("Your password was updated. You can log in now.", "success")
+            return redirect(url_for("login"))
+
+    return render_template("reset_password.html", token=token)
 
 from post_routes import post_bp
 from report_routes import report_bp

@@ -33,9 +33,12 @@
         </div>
 
         <form class="auth-form" method="post" action="{{ url_for('login') }}">
-          {# Error messages from flash() in app.py appear here #}
-          {% for message in get_flashed_messages() %}
-            <p class="form-error" role="alert">{{ message }}</p>
+          {% for category, message in get_flashed_messages(with_categories=true) %}
+            {% if category == 'success' %}
+              <p class="form-success" role="status">{{ message }}</p>
+            {% else %}
+              <p class="form-error" role="alert">{{ message }}</p>
+            {% endif %}
           {% endfor %}
 
           <div class="field">
@@ -62,9 +65,8 @@
             </div>
           </div>
 
-          <!-- Not in the SRS yet: delete this block, or keep it once the team adds password recovery. -->
           <div class="session-options">
-            <a href="#">Forgot password?</a>
+            <a href="{{ url_for('password_recovery') }}">Forgot password?</a>
           </div>
 
           <button class="btn-primary" type="submit">Log In</button>

@@ -44,3 +44,17 @@ def notify_post_removed(owner: dict, reason: str) -> bool:
         "- The PasameEso team\n"
     )
     return send_email(owner["email"], subject, body)
+
+def send_password_reset(user, link: str, minutes: int) -> bool:
+    #Email a user the link to choose a new password
+    subject = "PasameEso: reset your password"
+    body = (
+        f"Hi {user['username']},\n\n"
+        "We received a request to reset your PasameEso password. "
+        "Open this link to choose a new one:\n\n"
+        f"{link}\n\n"
+        f"The link expires in {minutes} minutes and can only be used once.\n"
+        "If you didn't ask for this, ignore this email. Your password won't change.\n\n"
+        "- The PasameEso team\n"
+    )
+    return send_email(user["email"], subject, body)   

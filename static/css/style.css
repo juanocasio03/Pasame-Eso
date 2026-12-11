@@ -228,6 +228,16 @@ a { color: inherit; }
   line-height: 20px;
 }
 
+.form-success {                          /* same box as .form-error, for confirmations */
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--porcelana);
+  border-radius: 4px;
+  background: rgba(253, 255, 252, 0.1);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 /* ---------- Footer: sign-up prompt ---------- */
 .card-footer {
   display: flex;
